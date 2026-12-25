@@ -1,0 +1,3674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>GILLA RIFT VR — Kinetic Subterranean Locomotion</title>
+  <meta name="description" content="GILLA RIFT VR (Codename Z-RIFT): WebXR gorilla locomotion with layered excavation pits, momentum-preserving portals, 5 worlds, articulated IK rig, skins, and Godot GLB export." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-void: #06070a;
+      --obsidian: #0f1218;
+      --obsidian-glass: rgba(12, 15, 22, 0.80);
+      --border-subtle: rgba(255, 255, 255, 0.10);
+      --emerald: #00f59b;
+      --orange: #ff6a00;
+      --red: #ff2244;
+      --text-main: #edf2f7;
+      --text-muted: #8c96a8;
+      --font-display: 'Chakra Petch', system-ui, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-void);
+      color: var(--text-main);
+      font-family: var(--font-display);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #viewport {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+
+    #vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 4;
+      opacity: 0;
+      transition: opacity 0.08s linear;
+      background: radial-gradient(circle at center, transparent 42%, rgba(0, 0, 0, 0.88) 100%);
+    }
+
+    #flash-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      opacity: 0;
+      background: transparent;
+      transition: opacity 0.22s ease-out;
+    }
+
+    #crosshair {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      width: 12px;
+      height: 12px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      border: 1.5px solid rgba(0, 245, 155, 0.72);
+      box-shadow: 0 0 8px rgba(0, 245, 155, 0.35);
+      pointer-events: none;
+      z-index: 6;
+      opacity: 0.75;
+      transition: transform 0.08s ease, border-color 0.1s ease, background 0.1s ease;
+    }
+    #crosshair.active {
+      transform: translate(-50%, -50%) scale(1.45);
+      border-color: var(--orange);
+      background: rgba(255, 106, 0, 0.35);
+    }
+    #crosshair.button-hover {
+      transform: translate(-50%, -50%) scale(1.7);
+      border-color: var(--emerald);
+      background: rgba(0, 245, 155, 0.28);
+    }
+
+    #hud-top {
+      position: fixed;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      pointer-events: none;
+      z-index: 10;
+      gap: 12px;
+    }
+
+    .hud-pill {
+      pointer-events: auto;
+      background: var(--obsidian-glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.48);
+    }
+
+    .brand-mark {
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.12em;
+      color: var(--emerald);
+      white-space: nowrap;
+    }
+    .brand-mark span { color: var(--orange); }
+
+    .stat-group {
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .stat-label {
+      color: var(--text-muted);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .stat-val { color: var(--text-main); font-weight: 600; }
+    .stat-val.emerald { color: var(--emerald); }
+    .stat-val.orange { color: var(--orange); }
+    .stat-val.red { color: var(--red); }
+
+    #toast-bar {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      background: rgba(12, 15, 22, 0.92);
+      border: 1px solid rgba(0, 245, 155, 0.35);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 7px 14px;
+      border-radius: 8px;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 20;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      white-space: nowrap;
+    }
+    #toast-bar.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #hud-bottom {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      z-index: 10;
+      background: var(--obsidian-glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 6px 8px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+      flex-wrap: nowrap;
+    }
+
+    .btn {
+      font-family: var(--font-display);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 8px;
+      padding: 8px 13px;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+      white-space: nowrap;
+    }
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn.primary {
+      background: rgba(0, 245, 155, 0.16);
+      border-color: rgba(0, 245, 155, 0.65);
+      color: var(--emerald);
+    }
+    .btn.primary:hover { background: rgba(0, 245, 155, 0.26); }
+    .btn.orange {
+      background: rgba(255, 106, 0, 0.16);
+      border-color: rgba(255, 106, 0, 0.65);
+      color: var(--orange);
+    }
+    .btn.red {
+      background: rgba(255, 34, 68, 0.16);
+      border-color: rgba(255, 34, 68, 0.65);
+      color: var(--red);
+    }
+    .btn.active {
+      background: var(--emerald);
+      color: #05110b;
+      border-color: var(--emerald);
+    }
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    #controls-hint {
+      position: fixed;
+      bottom: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      background: rgba(8, 10, 14, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 6px;
+      padding: 4px 10px;
+      pointer-events: none;
+      z-index: 8;
+      white-space: nowrap;
+      transition: opacity 0.25s ease;
+    }
+    #controls-hint kbd {
+      color: var(--emerald);
+      background: rgba(0, 245, 155, 0.10);
+      padding: 1px 4px;
+      border-radius: 3px;
+      font-family: inherit;
+    }
+
+    #drawer {
+      position: fixed;
+      top: 66px;
+      right: 16px;
+      bottom: 70px;
+      width: min(330px, calc(100vw - 32px));
+      background: rgba(10, 13, 19, 0.90);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 14px;
+      overflow-y: auto;
+      z-index: 15;
+      transform: translateX(calc(100% + 28px));
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: -10px 0 36px rgba(0, 0, 0, 0.55);
+    }
+    #drawer.open { transform: translateX(0); }
+
+    .drawer-section {
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .drawer-section:first-child { border-top: none; padding-top: 0; }
+    .drawer-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--orange);
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+
+    .chip-btn {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 7px 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--text-main);
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.12s ease;
+    }
+    .chip-btn:hover { border-color: rgba(0, 245, 155, 0.5); background: rgba(0, 245, 155, 0.08); }
+    .chip-btn.selected {
+      background: rgba(0, 245, 155, 0.18);
+      border-color: var(--emerald);
+      color: var(--emerald);
+    }
+
+    .color-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .color-row input[type="color"] {
+      width: 44px;
+      height: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 4px;
+      background: transparent;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-main);
+    }
+
+    #tag-banner {
+      position: fixed;
+      top: 108px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      background: rgba(255, 34, 68, 0.20);
+      border: 1px solid rgba(255, 34, 68, 0.72);
+      color: #ffccd4;
+      z-index: 12;
+      display: none;
+      pointer-events: none;
+    }
+    #tag-banner.visible { display: block; }
+
+    #hand-status {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+    .hand-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #2f3746;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      transition: all 0.08s ease;
+    }
+    .hand-dot.anchored {
+      background: var(--emerald);
+      box-shadow: 0 0 8px var(--emerald);
+    }
+    .hand-dot.pushing {
+      background: var(--orange);
+      box-shadow: 0 0 8px var(--orange);
+    }
+
+    #sr-title {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+    }
+
+    @media (max-width: 720px) {
+      #controls-hint { display: none; }
+      #hud-top { flex-wrap: wrap; gap: 6px; }
+      .hud-pill { padding: 6px 10px; gap: 10px; }
+      #hud-bottom { width: calc(100vw - 20px); justify-content: space-between; overflow-x: auto; }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <h1 id="sr-title">GILLA RIFT VR</h1>
+  <canvas id="viewport"></canvas>
+  <div id="vignette"></div>
+  <div id="flash-overlay"></div>
+  <div id="crosshair"></div>
+
+  <header id="hud-top">
+    <div class="hud-pill">
+      <div class="brand-mark">GILLA RIFT <span>VR</span></div>
+      <div class="stat-group"><span class="stat-label">World</span><span id="hud-world" class="stat-val emerald">LOADING</span></div>
+      <div class="stat-group"><span class="stat-label">Shards</span><span id="hud-shards" class="stat-val orange">0</span></div>
+      <div class="stat-group"><span class="stat-label">Speed</span><span id="hud-speed" class="stat-val">0.0</span></div>
+      <div class="stat-group"><span class="stat-label">FPS</span><span id="hud-fps" class="stat-val">90</span></div>
+    </div>
+    <div class="hud-pill">
+      <div id="hand-status" title="Left / Right Hand Anchor Status">
+        <span class="stat-label">L</span><span id="dot-left" class="hand-dot"></span>
+        <span class="stat-label">R</span><span id="dot-right" class="hand-dot"></span>
+      </div>
+      <div class="stat-group"><span class="stat-label">Layer</span><span id="hud-layer" class="stat-val">HUB</span></div>
+      <div class="stat-group"><span class="stat-label">Mode</span><span id="hud-mode" class="stat-val emerald">FREE</span></div>
+    </div>
+  </header>
+
+  <div id="toast-bar"></div>
+  <div id="tag-banner">RIFT TAG ACTIVE — EVADE THE STALKER!</div>
+
+  <div id="controls-hint">
+    <kbd>Click</kbd> Lock Look · <kbd>WASD</kbd> Move · <kbd>Space</kbd> Jump · <kbd>Q</kbd>/<kbd>LMB</kbd> Left Hand · <kbd>E</kbd>/<kbd>RMB</kbd> Right Hand · <kbd>Shift</kbd> Slam · <kbd>R</kbd> Rescue · <kbd>Tab</kbd> Menu
+  </div>
+
+  <nav id="hud-bottom">
+    <button id="btn-vr" class="btn primary" type="button">Enter VR</button>
+    <button id="btn-desktop" class="btn" type="button">Play Desktop</button>
+    <button id="btn-tag" class="btn red" type="button">Rift Tag</button>
+    <button id="btn-rescue" class="btn orange" type="button">Rescue</button>
+    <button id="btn-drawer" class="btn" type="button">Controls</button>
+  </nav>
+
+  <aside id="drawer" aria-label="GILLA RIFT Controls and Exporter">
+    <div class="drawer-section">
+      <div class="drawer-title">Worlds (1–5)</div>
+      <div class="grid-2" id="ui-worlds"></div>
+    </div>
+    <div class="drawer-section">
+      <div class="drawer-title">Gorilla Skins (SKINS_DB)</div>
+      <div class="grid-2" id="ui-skins"></div>
+    </div>
+    <div class="drawer-section">
+      <div class="drawer-title">Visor &amp; Headgear</div>
+      <div class="grid-2" id="ui-visors"></div>
+      <div class="grid-2" id="ui-headgear"></div>
+    </div>
+    <div class="drawer-section">
+      <div class="drawer-title">Wrist Trails &amp; Color Overrides</div>
+      <div class="grid-2" id="ui-trails"></div>
+      <div class="color-row"><span>Primary Override</span><input id="color-primary" type="color" value="#181c22" /></div>
+      <div class="color-row"><span>Accent Override</span><input id="color-accent" type="color" value="#00f59b" /></div>
+    </div>
+    <div class="drawer-section">
+      <div class="drawer-title">Comfort, Physics &amp; Quality</div>
+      <div class="toggle-row">
+        <span>Snap Turn</span>
+        <div class="grid-3" id="ui-snap"></div>
+      </div>
+      <div class="toggle-row">
+        <span>Speed Vignette</span>
+        <button id="tog-vignette" class="chip-btn selected" type="button">ON</button>
+      </div>
+      <div class="toggle-row">
+        <span>Hand Glow</span>
+        <button id="tog-glow" class="chip-btn selected" type="button">ON</button>
+      </div>
+      <div class="toggle-row">
+        <span>Quality Preset</span>
+        <div class="grid-3" id="ui-quality"></div>
+      </div>
+    </div>
+    <div class="drawer-section">
+      <div class="drawer-title">Godot GLB Export Pipeline</div>
+      <button id="exp-world" class="btn primary" type="button">Export Active World (.glb)</button>
+      <button id="exp-lobby" class="btn orange" type="button">Export Lobby Hub (.glb)</button>
+      <button id="exp-avatar" class="btn" type="button">Export Gorilla Avatar (.glb)</button>
+    </div>
+  </aside>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+    // =========================================================================
+    // 1. CONSTANTS, REGISTRY & EXTERNAL ASSET CONTRACT
+    // =========================================================================
+    const FIXED_DT = 1 / 90;
+    const MAX_FRAME_DT = 0.033;
+    const BASE_GRAVITY = -9.81;
+    const MAX_SPEED = 19.5;
+    const JUMP_MULTIPLIER = 1.22;
+    const PORTAL_COOLDOWN = 0.65;
+    const PAD_COOLDOWN = 0.35;
+    const HAND_CONTACT_RADIUS = 0.145;
+    const DIG_SPEED_THRESHOLD = 1.9;
+    const VEL_HISTORY_LEN = 5;
+    const PLAYER_RADIUS = 0.34;
+    const EYE_HEIGHT_STAND = 1.56;
+
+    const QUALITY_PRESETS = {
+      LOW: { maxDPR: 1.0, shadows: false, fogFar: 70, particleCount: 120 },
+      MED: { maxDPR: 1.25, shadows: false, fogFar: 95, particleCount: 200 },
+      HIGH: { maxDPR: 1.5, shadows: true, fogFar: 125, particleCount: 240 }
+    };
+
+    const SURFACE_PROFILES = {
+      OBSIDIAN_ROCK: {
+        id: 'OBSIDIAN_ROCK',
+        label: 'Obsidian Rock',
+        grip: 0.94,
+        friction: 0.92,
+        restitution: 0.08,
+        boostScale: 1.02,
+        bounceImpulse: 0.0,
+        slapColor: 0x00f59b
+      },
+      RIFT_ICE_SLIME: {
+        id: 'RIFT_ICE_SLIME',
+        label: 'Rift Ice Slime',
+        grip: 0.18,
+        friction: 0.06,
+        restitution: 0.12,
+        boostScale: 1.22,
+        bounceImpulse: 0.0,
+        slapColor: 0x35ffcf
+      },
+      MAGMA_CRUST: {
+        id: 'MAGMA_CRUST',
+        label: 'Magma Crust',
+        grip: 0.68,
+        friction: 0.62,
+        restitution: 0.68,
+        boostScale: 1.15,
+        bounceImpulse: 9.8,
+        slapColor: 0xff6a00
+      },
+      ENERGY_PAD: {
+        id: 'ENERGY_PAD',
+        label: 'Energy Pad',
+        grip: 0.0,
+        friction: 0.0,
+        restitution: 1.0,
+        boostScale: 1.35,
+        bounceImpulse: 16.5,
+        slapColor: 0xff2244
+      }
+    };
+
+    const SKINS_DB = {
+      obsidian_prime: {
+        id: 'obsidian_prime',
+        name: 'Obsidian Prime',
+        primary: '#181c22',
+        secondary: '#262d38',
+        accent: '#00f59b',
+        roughness: 0.78,
+        metalness: 0.22,
+        emissiveIntensity: 1.2,
+        shader: null
+      },
+      crimson_apex: {
+        id: 'crimson_apex',
+        name: 'Crimson Apex',
+        primary: '#1b1116',
+        secondary: '#331720',
+        accent: '#ff2244',
+        roughness: 0.52,
+        metalness: 0.42,
+        emissiveIntensity: 1.65,
+        shader: null
+      },
+      volt_runner: {
+        id: 'volt_runner',
+        name: 'Volt Runner',
+        primary: '#1f2630',
+        secondary: '#2e3a4b',
+        accent: '#00f59b',
+        roughness: 0.38,
+        metalness: 0.56,
+        emissiveIntensity: 1.8,
+        shader: null
+      },
+      magma_fracture: {
+        id: 'magma_fracture',
+        name: 'Magma Fracture',
+        primary: '#231712',
+        secondary: '#3e2214',
+        accent: '#ff6a00',
+        roughness: 0.86,
+        metalness: 0.14,
+        emissiveIntensity: 1.9,
+        shader: null
+      },
+      holo_phantom: {
+        id: 'holo_phantom',
+        name: 'Holo Phantom',
+        primary: '#081b1e',
+        secondary: '#0d3138',
+        accent: '#00f59b',
+        roughness: 0.15,
+        metalness: 0.10,
+        emissiveIntensity: 2.0,
+        shader: 'holo'
+      }
+    };
+
+    const VISOR_OPTS = [
+      { id: 'none', name: 'No Visor' },
+      { id: 'cyber_slit', name: 'Cyber Slit' },
+      { id: 'hex_shield', name: 'Hex Shield' },
+      { id: 'rift_cyclops', name: 'Rift Cyclops' }
+    ];
+
+    const HEADGEAR_OPTS = [
+      { id: 'none', name: 'No Crown' },
+      { id: 'obsidian_crown', name: 'Obsidian Crown' },
+      { id: 'demon_horns', name: 'Rift Horns' },
+      { id: 'halo_ring', name: 'Halo Ring' }
+    ];
+
+    const TRAIL_OPTS = [
+      { id: 'emerald', name: 'Emerald Trail', color: 0x00f59b },
+      { id: 'crimson', name: 'Crimson Trail', color: 0xff2244 },
+      { id: 'ember', name: 'Ember Trail', color: 0xff6a00 },
+      { id: 'off', name: 'Trails Off', color: null }
+    ];
+
+    const WORLD_DEFS = [
+      { id: 'obsidian_core', name: 'Obsidian Core', short: 'HUB', gravityScale: 1.0, fogColor: 0x080a0f, ambientHex: 0x16222c, spawn: new THREE.Vector3(0, 0.2, 6.2), rescueY: -12 },
+      { id: 'abyssal_pits', name: 'Abyssal Pits', short: 'PITS', gravityScale: 1.0, fogColor: 0x09070c, ambientHex: 0x20151b, spawn: new THREE.Vector3(0, 0.5, 9.2), rescueY: -56 },
+      { id: 'cyber_jungle', name: 'Cyber-Jungle', short: 'JUNGLE', gravityScale: 0.94, fogColor: 0x060d0b, ambientHex: 0x132b24, spawn: new THREE.Vector3(0, 0.6, 10.0), rescueY: -22 },
+      { id: 'zerog_arena', name: 'Zero-G Rift', short: 'ZERO-G', gravityScale: 0.45, fogColor: 0x090810, ambientHex: 0x24192a, spawn: new THREE.Vector3(0, 1.4, 14.0), rescueY: -26 },
+      { id: 'lava_reactor', name: 'Lava Reactor', short: 'LAVA', gravityScale: 1.0, fogColor: 0x130705, ambientHex: 0x33160f, spawn: new THREE.Vector3(0, 1.2, 13.5), rescueY: -14 }
+    ];
+
+    // Plug in external production files here; null values automatically fall back to procedural assets & Web Audio.
+    const EXTERNAL_ASSETS_CONFIG = {
+      models: {
+        gorillaAvatar: null,
+        lobbyHub: null,
+        worldObsidianCore: null,
+        worldAbyssalPits: null,
+        worldCyberJungle: null,
+        worldZeroGArena: null,
+        worldLavaReactor: null,
+        shardPickup: null,
+        portalFrame: null
+      },
+      textures: {
+        obsidian: { albedo: null, normal: null, roughness: null, emissive: null },
+        riftIce: { albedo: null, normal: null, roughness: null, emissive: null },
+        magmaCrust: { albedo: null, normal: null, roughness: null, emissive: null },
+        energyPad: { albedo: null, normal: null, roughness: null, emissive: null }
+      },
+      audio: {
+        slapRock: null,
+        slapIce: null,
+        slapMagma: null,
+        energyPad: null,
+        digCrack: null,
+        digBreak: null,
+        portalWarp: null,
+        shardChime: null,
+        buttonClick: null,
+        tagAlert: null
+      }
+    };
+
+    // Global runtime state
+    const appState = {
+      phase: 'LOADING', // LOADING | ACTIVE
+      worldId: 'obsidian_core',
+      shards: 0,
+      skinId: 'obsidian_prime',
+      visorId: 'cyber_slit',
+      headgearId: 'obsidian_crown',
+      trailId: 'emerald',
+      primaryOverride: null,
+      accentOverride: null,
+      snapTurnDeg: 45,
+      vignetteEnabled: true,
+      handGlowEnabled: true,
+      qualityPreset: 'MED',
+      tagMode: false,
+      tagInfected: false,
+      tagTimer: 0,
+      portalCooldown: 0,
+      slamCharged: false,
+      drawerOpen: false,
+      desktopLocked: false,
+      currentLayer: 'HUB',
+      flashAlpha: 0,
+      flashColor: '#00f59b'
+    };
+
+    // =========================================================================
+    // 2. PRE-ALLOCATED SCRATCH MATH (ZERO GC IN HOT LOOPS)
+    // =========================================================================
+    const _v1 = new THREE.Vector3();
+    const _v2 = new THREE.Vector3();
+    const _v3 = new THREE.Vector3();
+    const _v4 = new THREE.Vector3();
+    const _v5 = new THREE.Vector3();
+    const _v6 = new THREE.Vector3();
+    const _q1 = new THREE.Quaternion();
+    const _q2 = new THREE.Quaternion();
+    const _qFlipY = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+    const _m1 = new THREE.Matrix4();
+    const _e1 = new THREE.Euler(0, 0, 0, 'YXZ');
+    const _up = new THREE.Vector3(0, 1, 0);
+    const _fwd = new THREE.Vector3(0, 0, -1);
+    const _right = new THREE.Vector3(1, 0, 0);
+
+    function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+    function seededNoise(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453123; return x - Math.floor(x); }
+
+    // =========================================================================
+    // 3. PROCEDURAL PBR TEXTURES & DIEGETIC LABEL FACTORY
+    // =========================================================================
+    function createCanvasPair(size = 256) {
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      return { canvas: c, ctx: c.getContext('2d') };
+    }
+
+    function configureTex(tex, repeat = 2, isColor = true) {
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeat, repeat);
+      if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    const ProceduralTextures = {
+      buildObsidian() {
+        const { canvas: ca, ctx: a } = createCanvasPair(256);
+        const { canvas: cb, ctx: b } = createCanvasPair(256);
+        const { canvas: ce, ctx: e } = createCanvasPair(256);
+        a.fillStyle = '#141820'; a.fillRect(0, 0, 256, 256);
+        b.fillStyle = '#808080'; b.fillRect(0, 0, 256, 256);
+        e.fillStyle = '#000000'; e.fillRect(0, 0, 256, 256);
+
+        // Chiseled basalt slabs
+        const step = 64;
+        for (let y = 0; y < 256; y += step) {
+          for (let x = 0; x < 256; x += step) {
+            const ox = ((y / step) % 2) * 32;
+            const n = seededNoise(x * 0.13 + y * 0.37);
+            const shade = Math.floor(18 + n * 16);
+            a.fillStyle = `rgb(${shade},${shade + 3},${shade + 8})`;
+            a.fillRect((x + ox) % 256 + 2, y + 2, step - 4, step - 4);
+            b.fillStyle = `rgb(${115 + n * 40},${115 + n * 40},${115 + n * 40})`;
+            b.fillRect((x + ox) % 256 + 2, y + 2, step - 4, step - 4);
+            a.strokeStyle = '#07090d'; a.lineWidth = 3;
+            a.strokeRect((x + ox) % 256 + 1, y + 1, step - 2, step - 2);
+            b.strokeStyle = '#202020'; b.lineWidth = 3;
+            b.strokeRect((x + ox) % 256 + 1, y + 1, step - 2, step - 2);
+          }
+        }
+        // Subtle emerald mineral seams
+        e.strokeStyle = 'rgba(0, 245, 155, 0.25)';
+        e.lineWidth = 1.5;
+        for (let i = 0; i < 6; i++) {
+          const sx = seededNoise(i + 1) * 256;
+          const sy = seededNoise(i + 9) * 256;
+          e.beginPath(); e.moveTo(sx, sy);
+          e.lineTo(sx + (seededNoise(i + 3) - 0.5) * 90, sy + (seededNoise(i + 7) - 0.5) * 90);
+          e.stroke();
+        }
+        // Fine grain
+        for (let i = 0; i < 900; i++) {
+          const gx = (seededNoise(i * 1.7) * 256) | 0;
+          const gy = (seededNoise(i * 3.1) * 256) | 0;
+          const v = seededNoise(i * 5.3) > 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.09)';
+          a.fillStyle = v; a.fillRect(gx, gy, 2, 2);
+        }
+        return {
+          map: configureTex(new THREE.CanvasTexture(ca), 2, true),
+          bumpMap: configureTex(new THREE.CanvasTexture(cb), 2, false),
+          emissiveMap: configureTex(new THREE.CanvasTexture(ce), 2, true)
+        };
+      },
+
+      buildRiftIce() {
+        const { canvas: ca, ctx: a } = createCanvasPair(256);
+        const { canvas: ce, ctx: e } = createCanvasPair(256);
+        const grad = a.createLinearGradient(0, 0, 256, 256);
+        grad.addColorStop(0, '#093433');
+        grad.addColorStop(0.5, '#0f5c52');
+        grad.addColorStop(1, '#093935');
+        a.fillStyle = grad; a.fillRect(0, 0, 256, 256);
+        e.fillStyle = '#041f1a'; e.fillRect(0, 0, 256, 256);
+
+        a.strokeStyle = 'rgba(0, 245, 155, 0.5)';
+        e.strokeStyle = '#00f59b';
+        a.lineWidth = 2; e.lineWidth = 2;
+        for (let i = 0; i < 16; i++) {
+          const x = seededNoise(i * 2.1) * 256;
+          const y = seededNoise(i * 4.3) * 256;
+          const r = 18 + seededNoise(i * 6.7) * 44;
+          a.beginPath(); e.beginPath();
+          for (let k = 0; k < 6; k++) {
+            const ang = (k / 6) * Math.PI * 2;
+            const px = x + Math.cos(ang) * r;
+            const py = y + Math.sin(ang) * r;
+            if (k === 0) { a.moveTo(px, py); e.moveTo(px, py); }
+            else { a.lineTo(px, py); e.lineTo(px, py); }
+          }
+          a.closePath(); e.closePath();
+          a.stroke(); e.stroke();
+        }
+        return {
+          map: configureTex(new THREE.CanvasTexture(ca), 2, true),
+          emissiveMap: configureTex(new THREE.CanvasTexture(ce), 2, true)
+        };
+      },
+
+      buildMagmaCrust() {
+        const { canvas: ca, ctx: a } = createCanvasPair(256);
+        const { canvas: ce, ctx: e } = createCanvasPair(256);
+        a.fillStyle = '#201512'; a.fillRect(0, 0, 256, 256);
+        e.fillStyle = '#000000'; e.fillRect(0, 0, 256, 256);
+
+        // Glowing magma fissure lattice
+        for (let i = 0; i < 22; i++) {
+          let x = seededNoise(i * 1.9) * 256;
+          let y = seededNoise(i * 2.7) * 256;
+          a.strokeStyle = i % 3 === 0 ? '#ff2244' : '#ff6a00';
+          e.strokeStyle = i % 3 === 0 ? '#ff2244' : '#ff8c00';
+          a.lineWidth = 3 + seededNoise(i) * 4;
+          e.lineWidth = a.lineWidth + 1;
+          a.beginPath(); e.beginPath();
+          a.moveTo(x, y); e.moveTo(x, y);
+          for (let s = 0; s < 5; s++) {
+            x += (seededNoise(i * 11 + s) - 0.5) * 65;
+            y += (seededNoise(i * 17 + s) - 0.5) * 65;
+            a.lineTo(x, y); e.lineTo(x, y);
+          }
+          a.stroke(); e.stroke();
+        }
+        // Dark cooled islands over cracks
+        for (let i = 0; i < 18; i++) {
+          const x = seededNoise(i * 3.3) * 256;
+          const y = seededNoise(i * 5.7) * 256;
+          const r = 14 + seededNoise(i * 7.1) * 22;
+          a.fillStyle = '#181110';
+          a.beginPath(); a.arc(x, y, r, 0, Math.PI * 2); a.fill();
+        }
+        return {
+          map: configureTex(new THREE.CanvasTexture(ca), 2, true),
+          emissiveMap: configureTex(new THREE.CanvasTexture(ce), 2, true)
+        };
+      },
+
+      buildEnergyPad() {
+        const { canvas: ca, ctx: a } = createCanvasPair(256);
+        a.fillStyle = '#11141c'; a.fillRect(0, 0, 256, 256);
+        for (let r = 112; r >= 22; r -= 24) {
+          a.strokeStyle = r % 48 === 16 ? '#ff2244' : '#00f59b';
+          a.lineWidth = 8;
+          a.beginPath(); a.arc(128, 128, r, 0, Math.PI * 2); a.stroke();
+        }
+        a.fillStyle = '#ff6a00';
+        a.beginPath();
+        a.moveTo(128, 66); a.lineTo(166, 136); a.lineTo(142, 136);
+        a.lineTo(142, 188); a.lineTo(114, 188); a.lineTo(114, 136);
+        a.lineTo(90, 136); a.closePath(); a.fill();
+        const t = configureTex(new THREE.CanvasTexture(ca), 1, true);
+        return { map: t, emissiveMap: t };
+      },
+
+      makeLabelTexture(title, subtitle = '', accent = '#00f59b', w = 512, h = 160) {
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = 'rgba(10, 13, 20, 0.94)';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 5;
+        ctx.strokeRect(4, 4, w - 8, h - 8);
+        ctx.fillStyle = accent;
+        ctx.font = `700 ${Math.round(h * 0.34)}px "Chakra Petch", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(title, w / 2, subtitle ? h * 0.40 : h * 0.52);
+        if (subtitle) {
+          ctx.fillStyle = '#d4dde8';
+          ctx.font = `600 ${Math.round(h * 0.19)}px "JetBrains Mono", monospace`;
+          ctx.fillText(subtitle, w / 2, h * 0.74);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.needsUpdate = true;
+        return tex;
+      }
+    };
+
+    // =========================================================================
+    // 4. CUSTOM GLSL SHADER LIBRARY
+    // =========================================================================
+    const sharedShaderUniforms = [];
+
+    function createPortalVortexMaterial(colorA = 0x00f59b, colorB = 0xff6a00) {
+      const mat = new THREE.ShaderMaterial({
+        transparent: true,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        uniforms: {
+          uTime: { value: 0 },
+          uColorA: { value: new THREE.Color(colorA) },
+          uColorB: { value: new THREE.Color(colorB) },
+          uIntensity: { value: 1.0 }
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          uniform vec3 uColorA;
+          uniform vec3 uColorB;
+          uniform float uIntensity;
+          varying vec2 vUv;
+          void main() {
+            vec2 p = vUv * 2.0 - 1.0;
+            float r = length(p);
+            if (r > 1.0) discard;
+            float angle = atan(p.y, p.x);
+            float swirl = angle + (1.0 - r) * 6.5 - uTime * 2.8;
+            float arms = 0.5 + 0.5 * sin(swirl * 4.0);
+            float ring = smoothstep(0.68, 0.94, r) * (1.0 - smoothstep(0.95, 1.0, r));
+            float core = exp(-r * 3.1) * (0.75 + 0.25 * sin(uTime * 6.0));
+            float pulse = 0.5 + 0.5 * sin(r * 16.0 - uTime * 5.2);
+            vec3 col = mix(uColorA, uColorB, arms * 0.65 + pulse * 0.35);
+            col += vec3(1.0) * core * 0.9 + uColorB * ring * 1.4;
+            float alpha = clamp((0.35 + arms * 0.45 + core * 0.8 + ring) * (1.0 - smoothstep(0.94, 1.0, r)), 0.0, 0.96);
+            gl_FragColor = vec4(col * uIntensity, alpha);
+          }
+        `
+      });
+      sharedShaderUniforms.push(mat.uniforms);
+      return mat;
+    }
+
+    function createLoadingCoreMaterial() {
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uColorA: { value: new THREE.Color(0x00f59b) },
+          uColorB: { value: new THREE.Color(0xff6a00) },
+          uColorC: { value: new THREE.Color(0xff2244) }
+        },
+        vertexShader: `
+          varying vec3 vNormal;
+          varying vec3 vPos;
+          void main() {
+            vNormal = normalize(normalMatrix * normal);
+            vPos = position;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          uniform vec3 uColorA;
+          uniform vec3 uColorB;
+          uniform vec3 uColorC;
+          varying vec3 vNormal;
+          varying vec3 vPos;
+          void main() {
+            float fres = pow(1.0 - abs(vNormal.z), 2.2);
+            float wave = 0.5 + 0.5 * sin(vPos.y * 8.0 - uTime * 4.0 + vPos.x * 5.0);
+            vec3 base = mix(vec3(0.05, 0.06, 0.08), uColorA, wave * 0.45);
+            vec3 edge = mix(uColorB, uColorC, 0.5 + 0.5 * sin(uTime * 1.8));
+            gl_FragColor = vec4(base + edge * fres * 1.9, 1.0);
+          }
+        `
+      });
+      sharedShaderUniforms.push(mat.uniforms);
+      return mat;
+    }
+
+    function createHoloPhantomMaterial(accentHex = '#00f59b') {
+      const mat = new THREE.ShaderMaterial({
+        transparent: true,
+        wireframe: false,
+        uniforms: {
+          uTime: { value: 0 },
+          uColor: { value: new THREE.Color(accentHex) }
+        },
+        vertexShader: `
+          varying vec3 vNormal;
+          varying vec3 vWorldY;
+          void main() {
+            vNormal = normalize(normalMatrix * normal);
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldY = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          uniform vec3 uColor;
+          varying vec3 vNormal;
+          varying vec3 vWorldY;
+          void main() {
+            float fres = pow(1.0 - abs(vNormal.z), 1.8);
+            float scan = 0.5 + 0.5 * sin(vWorldY.y * 22.0 - uTime * 6.0);
+            vec3 col = uColor * (0.35 + fres * 1.7 + scan * 0.3);
+            gl_FragColor = vec4(col, clamp(0.28 + fres * 0.65 + scan * 0.14, 0.25, 0.92));
+          }
+        `
+      });
+      sharedShaderUniforms.push(mat.uniforms);
+      return mat;
+    }
+
+    function createLavaFloorMaterial() {
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 }
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          varying vec2 vUv;
+          void main() {
+            vec2 p = vUv * 8.0;
+            float n = sin(p.x * 2.1 + uTime * 1.3) * cos(p.y * 1.9 - uTime * 1.0);
+            n += 0.5 * sin((p.x + p.y) * 3.4 + uTime * 2.1);
+            float hot = smoothstep(-0.3, 0.9, n);
+            vec3 col = mix(vec3(0.25, 0.03, 0.01), vec3(1.0, 0.34, 0.02), hot);
+            col = mix(col, vec3(1.0, 0.85, 0.2), smoothstep(0.65, 1.2, n));
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      });
+      sharedShaderUniforms.push(mat.uniforms);
+      return mat;
+    }
+
+    function createMirrorGlassMaterial() {
+      const mat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: { uTime: { value: 0 } },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          varying vec2 vUv;
+          void main() {
+            float scan = 0.04 * sin(vUv.y * 140.0 + uTime * 2.0);
+            float border = step(0.97, max(abs(vUv.x - 0.5) * 2.0, abs(vUv.y - 0.5) * 2.0));
+            vec3 col = mix(vec3(0.05, 0.09, 0.12), vec3(0.0, 0.96, 0.61), border * 0.9 + max(0.0, scan));
+            float alpha = clamp(0.18 + border * 0.65 + max(0.0, scan), 0.14, 0.88);
+            gl_FragColor = vec4(col, alpha);
+          }
+        `
+      });
+      sharedShaderUniforms.push(mat.uniforms);
+      return mat;
+    }
+
+    // =========================================================================
+    // 5. AUDIO SYNTHESIS, HAPTICS & EXTERNAL ASSET MANAGER
+    // =========================================================================
+    class AudioHapticsEngine {
+      constructor() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.noiseBuffer = null;
+        this.externalBuffers = {};
+        this.windGain = null;
+        this.windFilter = null;
+        this.initialized = false;
+        this.xrSession = null;
+      }
+
+      init() {
+        if (this.initialized) return;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        this.ctx = new AudioCtx();
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = 0.42;
+        this.masterGain.connect(this.ctx.destination);
+
+        // Pre-bake reusable white noise buffer for slaps, crunches & airflow
+        const sr = this.ctx.sampleRate;
+        const buf = this.ctx.createBuffer(1, sr * 1.0, sr);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+        this.noiseBuffer = buf;
+
+        // Continuous speed whoosh channel
+        const windSrc = this.ctx.createBufferSource();
+        windSrc.buffer = this.noiseBuffer;
+        windSrc.loop = true;
+        this.windFilter = this.ctx.createBiquadFilter();
+        this.windFilter.type = 'bandpass';
+        this.windFilter.frequency.value = 320;
+        this.windFilter.Q.value = 0.8;
+        this.windGain = this.ctx.createGain();
+        this.windGain.gain.value = 0.0;
+        windSrc.connect(this.windFilter);
+        this.windFilter.connect(this.windGain);
+        this.windGain.connect(this.masterGain);
+        windSrc.start();
+
+        this.initialized = true;
+      }
+
+      unlock() {
+        this.init();
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      playExternalIfAvailable(key, volume = 0.7) {
+        if (!this.ctx || !this.externalBuffers[key]) return false;
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.externalBuffers[key];
+        const g = this.ctx.createGain();
+        g.gain.value = volume;
+        src.connect(g); g.connect(this.masterGain);
+        src.start();
+        return true;
+      }
+
+      playSlap(surfaceId, impactSpeed = 4) {
+        if (!this.initialized || this.ctx.state !== 'running') return;
+        const vol = clamp(0.18 + impactSpeed * 0.06, 0.16, 0.75);
+        const extMap = { OBSIDIAN_ROCK: 'slapRock', RIFT_ICE_SLIME: 'slapIce', MAGMA_CRUST: 'slapMagma' };
+        if (this.playExternalIfAvailable(extMap[surfaceId], vol)) return;
+
+        const now = this.ctx.currentTime;
+        // Filtered transient noise
+        const n = this.ctx.createBufferSource();
+        n.buffer = this.noiseBuffer;
+        const f = this.ctx.createBiquadFilter();
+        f.type = 'bandpass';
+        f.frequency.value = surfaceId === 'RIFT_ICE_SLIME' ? 1100 : surfaceId === 'MAGMA_CRUST' ? 210 : 340;
+        f.Q.value = surfaceId === 'RIFT_ICE_SLIME' ? 3.2 : 1.4;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(vol * 0.65, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+        n.connect(f); f.connect(g); g.connect(this.masterGain);
+        n.start(now); n.stop(now + 0.1);
+
+        // Low body thud
+        const osc = this.ctx.createOscillator();
+        const og = this.ctx.createGain();
+        osc.type = surfaceId === 'RIFT_ICE_SLIME' ? 'triangle' : 'sine';
+        const fStart = surfaceId === 'RIFT_ICE_SLIME' ? 540 : surfaceId === 'MAGMA_CRUST' ? 120 : 155;
+        osc.frequency.setValueAtTime(fStart, now);
+        osc.frequency.exponentialRampToValueAtTime(surfaceId === 'RIFT_ICE_SLIME' ? 880 : 48, now + 0.075);
+        og.gain.setValueAtTime(vol * 0.6, now);
+        og.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        osc.connect(og); og.connect(this.masterGain);
+        osc.start(now); osc.stop(now + 0.1);
+      }
+
+      playPadLaunch() {
+        if (!this.initialized || this.ctx.state !== 'running') return;
+        if (this.playExternalIfAvailable('energyPad', 0.85)) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(980, now + 0.24);
+        const filt = this.ctx.createBiquadFilter();
+        filt.type = 'lowpass'; filt.frequency.value = 2200;
+        g.gain.setValueAtTime(0.32, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        osc.connect(filt); filt.connect(g); g.connect(this.masterGain);
+        osc.start(now); osc.stop(now + 0.3);
+      }
+
+      playDigCrack(stage) {
+        if (!this.initialized || this.ctx.state !== 'running') return;
+        if (this.playExternalIfAvailable('digCrack', 0.65)) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(190 + stage * 85, now);
+        osc.frequency.exponentialRampToValueAtTime(75, now + 0.07);
+        g.gain.setValueAtTime(0.24, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.connect(g); g.connect(this.masterGain);
+        osc.start(now); osc.stop(now + 0.09);
+      }
+
+      playDigBreak() {
+        if (!this.initialized || this.ctx.state !== 'running') return;
+        if (this.playExternalIfAvailable('digBreak', 0.85)) return;
+        const now = this.ctx.currentTime;
+        const n = this.ctx.createBufferSource();
+        n.buffer = this.noiseBuffer;
+        const f = this.ctx.createBiquadFilter();
+        f.type = 'lowpass'; f.frequency.setValueAtTime(1400, now);
+        f.frequency.exponentialRampToValueAtTime(180, now + 0.28);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.65, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        n.connect(f); f.connect(g); g.connect(this.masterGain);
+        n.start(now); n.stop(now + 0.32);
+        this.playShard(2);
+      }
+
+      playPortalWarp() {
+        if (!this.initialized || this.ctx.state !== 'running') return;
+        if (this.playExternalIfAvailable('portalWarp', 0.8)) return;
+        const now = this.ctx.currentTime;
+        [330, 495].forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = i === 0 ? 'sine' : 'triangle';
+          osc.frequency.setValueAtTime(freq * 0.6, now);
+          osc.frequency.exponentialRampToValueAtTime(freq * 2.1, now + 0.19);
+          osc.frequency.exponentialRampToValueAtTime(freq, now + 0.36);
+          g.gain.setValueAtTime(0.22, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+          osc.connect(g); g.connect(this.masterGain);
+          osc.start(now); osc.stop(now + 0.4);
+        });
+      }
+
+      playShard(val = 1) {
+        if (!this.initialized || this.ctx.state !== 'running') return;
+        if (this.playExternalIfAvailable('shardChime', 0.65)) return;
+        const now = this.ctx.currentTime;
+        const base = val >= 10 ? 660 : 520 + val * 40;
+        [1, 1.25, 1.5].forEach((m, idx) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(base * m, now + idx * 0.04);
+          g.gain.setValueAtTime(0.18, now + idx * 0.04);
+          g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.04 + 0.22);
+          osc.connect(g); g.connect(this.masterGain);
+          osc.start(now + idx * 0.04); osc.stop(now + idx * 0.04 + 0.24);
+        });
+      }
+
+      playButton() {
+        if (!this.initialized || this.ctx.state !== 'running') return;
+        if (this.playExternalIfAvailable('buttonClick', 0.55)) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(640, now);
+        osc.frequency.exponentialRampToValueAtTime(960, now + 0.06);
+        g.gain.setValueAtTime(0.24, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.connect(g); g.connect(this.masterGain);
+        osc.start(now); osc.stop(now + 0.09);
+      }
+
+      playTagAlert() {
+        if (!this.initialized || this.ctx.state !== 'running') return;
+        if (this.playExternalIfAvailable('tagAlert', 0.75)) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(420, now);
+        osc.frequency.linearRampToValueAtTime(210, now + 0.22);
+        g.gain.setValueAtTime(0.22, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        osc.connect(g); g.connect(this.masterGain);
+        osc.start(now); osc.stop(now + 0.28);
+      }
+
+      setSpeedAudio(speed) {
+        if (!this.initialized || !this.windGain) return;
+        const t = clamp((speed - 7.5) / 12.0, 0, 1);
+        this.windGain.gain.value = t * 0.18;
+        this.windFilter.frequency.value = 300 + t * 1400;
+      }
+
+      triggerHaptics(handIdx, intensity = 0.5, durationMs = 40) {
+        if (!this.xrSession || !this.xrSession.inputSources) return;
+        for (const src of this.xrSession.inputSources) {
+          const isLeft = src.handedness === 'left';
+          const isRight = src.handedness === 'right';
+          if (handIdx === 0 && !isLeft) continue;
+          if (handIdx === 1 && !isRight) continue;
+          const gp = src.gamepad;
+          if (!gp) continue;
+          const amp = clamp(intensity, 0, 1);
+          if (gp.hapticActuators && gp.hapticActuators[0]) {
+            gp.hapticActuators[0].pulse(amp, durationMs).catch(() => {});
+          } else if (gp.vibrationActuator && gp.vibrationActuator.playEffect) {
+            gp.vibrationActuator.playEffect('dual-rumble', {
+              duration: durationMs, strongMagnitude: amp, weakMagnitude: amp * 0.6
+            }).catch(() => {});
+          }
+        }
+      }
+    }
+
+    const audioEngine = new AudioHapticsEngine();
+
+    class AssetManager {
+      constructor() {
+        this.gltfLoader = new GLTFLoader();
+        this.texLoader = new THREE.TextureLoader();
+        this.proceduralMaps = {};
+        this.loadedModels = {};
+      }
+
+      initProcedural() {
+        this.proceduralMaps.obsidian = ProceduralTextures.buildObsidian();
+        this.proceduralMaps.riftIce = ProceduralTextures.buildRiftIce();
+        this.proceduralMaps.magmaCrust = ProceduralTextures.buildMagmaCrust();
+        this.proceduralMaps.energyPad = ProceduralTextures.buildEnergyPad();
+      }
+
+      async loadConfiguredExternals() {
+        const tasks = [];
+        // Optional external audio overrides
+        for (const [key, url] of Object.entries(EXTERNAL_ASSETS_CONFIG.audio)) {
+          if (!url) continue;
+          tasks.push(fetch(url)
+            .then((r) => r.arrayBuffer())
+            .then((ab) => audioEngine.ctx ? audioEngine.ctx.decodeAudioData(ab) : null)
+            .then((buf) => { if (buf) audioEngine.externalBuffers[key] = buf; })
+            .catch(() => {}));
+        }
+        // Optional external GLB overrides
+        for (const [key, url] of Object.entries(EXTERNAL_ASSETS_CONFIG.models)) {
+          if (!url) continue;
+          tasks.push(this.gltfLoader.loadAsync(url)
+            .then((gltf) => { this.loadedModels[key] = gltf.scene; })
+            .catch(() => {}));
+        }
+        // Optional external PBR overrides
+        for (const [matKey, set] of Object.entries(EXTERNAL_ASSETS_CONFIG.textures)) {
+          for (const [slot, url] of Object.entries(set)) {
+            if (!url) continue;
+            tasks.push(this.texLoader.loadAsync(url)
+              .then((t) => {
+                configureTex(t, 2, slot === 'albedo' || slot === 'emissive');
+                if (!this.proceduralMaps[matKey]) this.proceduralMaps[matKey] = {};
+                const target = slot === 'albedo' ? 'map' : slot === 'normal' ? 'bumpMap' : slot === 'emissive' ? 'emissiveMap' : 'roughnessMap';
+                this.proceduralMaps[matKey][target] = t;
+              })
+              .catch(() => {}));
+          }
+        }
+        if (tasks.length) await Promise.allSettled(tasks);
+      }
+
+      makeSurfaceMaterial(profileId, customTint = null) {
+        if (profileId === 'RIFT_ICE_SLIME') {
+          const p = this.proceduralMaps.riftIce;
+          return new THREE.MeshStandardMaterial({
+            color: customTint ?? 0x45ffcb,
+            map: p.map,
+            emissive: new THREE.Color(0x00f59b),
+            emissiveMap: p.emissiveMap,
+            emissiveIntensity: 0.65,
+            roughness: 0.14,
+            metalness: 0.12
+          });
+        }
+        if (profileId === 'MAGMA_CRUST') {
+          const p = this.proceduralMaps.magmaCrust;
+          return new THREE.MeshStandardMaterial({
+            color: customTint ?? 0xffffff,
+            map: p.map,
+            emissive: new THREE.Color(0xff5a00),
+            emissiveMap: p.emissiveMap,
+            emissiveIntensity: 1.55,
+            roughness: 0.85,
+            metalness: 0.18
+          });
+        }
+        if (profileId === 'ENERGY_PAD') {
+          const p = this.proceduralMaps.energyPad;
+          return new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            map: p.map,
+            emissive: new THREE.Color(0xff6a00),
+            emissiveMap: p.emissiveMap,
+            emissiveIntensity: 1.4,
+            roughness: 0.3,
+            metalness: 0.4
+          });
+        }
+        const p = this.proceduralMaps.obsidian;
+        return new THREE.MeshStandardMaterial({
+          color: customTint ?? 0x262c36,
+          map: p.map,
+          bumpMap: p.bumpMap,
+          bumpScale: 0.04,
+          emissive: new THREE.Color(0x00f59b),
+          emissiveMap: p.emissiveMap,
+          emissiveIntensity: 0.35,
+          roughness: 0.80,
+          metalness: 0.22
+        });
+      }
+    }
+
+    const assetManager = new AssetManager();
+
+    // =========================================================================
+    // 6. POOLED INSTANCED PARTICLE SYSTEM (ZERO HOT-LOOP ALLOCATION)
+    // =========================================================================
+    class ParticlePool {
+      constructor(maxCount = 240) {
+        this.maxCount = maxCount;
+        this.px = new Float32Array(maxCount);
+        this.py = new Float32Array(maxCount);
+        this.pz = new Float32Array(maxCount);
+        this.vx = new Float32Array(maxCount);
+        this.vy = new Float32Array(maxCount);
+        this.vz = new Float32Array(maxCount);
+        this.life = new Float32Array(maxCount);
+        this.maxLife = new Float32Array(maxCount);
+        this.scale = new Float32Array(maxCount);
+        this.grav = new Float32Array(maxCount);
+        this.cursor = 0;
+
+        const geo = new THREE.OctahedronGeometry(0.11, 0);
+        const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        this.mesh = new THREE.InstancedMesh(geo, mat, maxCount);
+        this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        this.mesh.frustumCulled = false;
+
+        this._color = new THREE.Color();
+        this._mat4 = new THREE.Matrix4();
+        this._pos = new THREE.Vector3();
+        this._quat = new THREE.Quaternion();
+        this._scl = new THREE.Vector3();
+
+        for (let i = 0; i < maxCount; i++) {
+          this._scl.set(0, 0, 0);
+          this._mat4.compose(this._pos, this._quat, this._scl);
+          this.mesh.setMatrixAt(i, this._mat4);
+          this.mesh.setColorAt(i, this._color.setHex(0x00f59b));
+        }
+        this.mesh.instanceMatrix.needsUpdate = true;
+      }
+
+      burst(origin, count, colorHex, speedMin = 1.5, speedMax = 6.0, lifeSec = 0.55, gravScale = 1.0, size = 1.0) {
+        this._color.setHex(colorHex);
+        for (let k = 0; k < count; k++) {
+          const i = this.cursor;
+          this.cursor = (this.cursor + 1) % this.maxCount;
+          this.px[i] = origin.x;
+          this.py[i] = origin.y;
+          this.pz[i] = origin.z;
+          const th = Math.random() * Math.PI * 2;
+          const el = (Math.random() - 0.25) * Math.PI;
+          const sp = speedMin + Math.random() * (speedMax - speedMin);
+          this.vx[i] = Math.cos(th) * Math.cos(el) * sp;
+          this.vy[i] = Math.sin(el) * sp + 1.2;
+          this.vz[i] = Math.sin(th) * Math.cos(el) * sp;
+          this.life[i] = lifeSec * (0.65 + Math.random() * 0.5);
+          this.maxLife[i] = this.life[i];
+          this.scale[i] = size * (0.6 + Math.random() * 0.8);
+          this.grav[i] = gravScale;
+          this.mesh.setColorAt(i, this._color);
+        }
+        if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+      }
+
+      update(dt) {
+        let dirty = false;
+        for (let i = 0; i < this.maxCount; i++) {
+          if (this.life[i] <= 0) continue;
+          dirty = true;
+          this.life[i] -= dt;
+          if (this.life[i] <= 0) {
+            this._scl.set(0, 0, 0);
+            this._mat4.compose(this._pos, this._quat, this._scl);
+            this.mesh.setMatrixAt(i, this._mat4);
+            continue;
+          }
+          this.vy[i] += BASE_GRAVITY * this.grav[i] * dt;
+          this.px[i] += this.vx[i] * dt;
+          this.py[i] += this.vy[i] * dt;
+          this.pz[i] += this.vz[i] * dt;
+          const s = this.scale[i] * (this.life[i] / this.maxLife[i]);
+          this._pos.set(this.px[i], this.py[i], this.pz[i]);
+          this._scl.set(s, s, s);
+          this._mat4.compose(this._pos, this._quat, this._scl);
+          this.mesh.setMatrixAt(i, this._mat4);
+        }
+        if (dirty) this.mesh.instanceMatrix.needsUpdate = true;
+      }
+    }
+
+    // =========================================================================
+    // 7. THREE.JS RENDERER, SCENE, LIGHTING & CAMERA RIG
+    // =========================================================================
+    const canvas = document.getElementById('viewport');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, QUALITY_PRESETS[appState.qualityPreset].maxDPR));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.xr.enabled = true;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.18;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x06070a);
+    scene.fog = new THREE.FogExp2(0x06070a, 0.018);
+
+    const rig = new THREE.Group();
+    rig.name = 'PlayerRig';
+    scene.add(rig);
+
+    const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, 180);
+    camera.position.set(0, EYE_HEIGHT_STAND, 0);
+    rig.add(camera);
+
+    const hemiLight = new THREE.HemisphereLight(0x6fb8a4, 0x1b100f, 0.9);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfff0dc, 1.8);
+    dirLight.position.set(16, 28, 14);
+    scene.add(dirLight);
+
+    const rimLight = new THREE.DirectionalLight(0x00f59b, 0.7);
+    rimLight.position.set(-18, 10, -16);
+    scene.add(rimLight);
+
+    const particles = new ParticlePool(240);
+    scene.add(particles.mesh);
+
+    // WebXR controllers
+    const vrController0 = renderer.xr.getController(0);
+    const vrController1 = renderer.xr.getController(1);
+    rig.add(vrController0, vrController1);
+
+    // =========================================================================
+    // 8. ARTICULATED 3D GORILLA RIG + 2-BONE ANALYTICAL IK + COSMETICS
+    // =========================================================================
+    class GorillaRig {
+      constructor(isMirrorClone = false) {
+        this.isMirrorClone = isMirrorClone;
+        this.root = new THREE.Group();
+        this.root.name = isMirrorClone ? 'GorillaMirror_Root' : 'GorillaAvatar_Root';
+
+        this.primaryMat = new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.78, metalness: 0.22 });
+        this.secondaryMat = new THREE.MeshStandardMaterial({ color: 0x262d38, roughness: 0.65, metalness: 0.30 });
+        this.accentMat = new THREE.MeshStandardMaterial({ color: 0x00f59b, emissive: 0x00f59b, emissiveIntensity: 1.4, roughness: 0.22, metalness: 0.4 });
+        this.holoMat = createHoloPhantomMaterial('#00f59b');
+        this.usingHolo = false;
+
+        // Tucked pelvis / lower body
+        this.pelvis = new THREE.Group();
+        this.pelvis.name = 'Rig_Pelvis';
+        const pelvisMesh = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.24, 0.32), this.secondaryMat);
+        pelvisMesh.position.set(0, -0.08, 0);
+        this.pelvis.add(pelvisMesh);
+        for (const side of [-1, 1]) {
+          const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.24, 5, 8), this.primaryMat);
+          leg.position.set(side * 0.16, -0.28, 0.06);
+          leg.rotation.x = -0.35;
+          this.pelvis.add(leg);
+        }
+        this.root.add(this.pelvis);
+
+        // Broad gorilla torso
+        this.torso = new THREE.Group();
+        this.torso.name = 'Rig_Torso';
+        const chest = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.56, 0.42), this.primaryMat);
+        chest.position.set(0, 0.22, 0.02);
+        const pecs = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.24, 0.16), this.secondaryMat);
+        pecs.position.set(0, 0.31, -0.18);
+        const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.095, 0), this.accentMat);
+        core.position.set(0, 0.30, -0.27);
+        const trap = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.18, 0.36), this.secondaryMat);
+        trap.position.set(0, 0.48, 0.04);
+        this.torso.add(chest, pecs, core, trap);
+        this.root.add(this.torso);
+
+        // Sculpted gorilla head
+        this.head = new THREE.Group();
+        this.head.name = 'Rig_Head';
+        const skull = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 0.38), this.primaryMat);
+        const brow = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.10, 0.18), this.secondaryMat);
+        brow.position.set(0, 0.09, -0.17);
+        const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.17, 0.20), this.secondaryMat);
+        muzzle.position.set(0, -0.08, -0.20);
+        const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.036, 0.04), this.accentMat);
+        const eyeR = eyeL.clone();
+        eyeL.position.set(-0.095, 0.03, -0.20);
+        eyeR.position.set(0.095, 0.03, -0.20);
+        this.head.add(skull, brow, muzzle, eyeL, eyeR);
+
+        this.visorGroup = new THREE.Group();
+        this.visorGroup.name = 'Acc_Visor';
+        this.head.add(this.visorGroup);
+
+        this.headgearGroup = new THREE.Group();
+        this.headgearGroup.name = 'Acc_Headgear';
+        this.head.add(this.headgearGroup);
+        this.root.add(this.head);
+
+        // 2-Segment analytical IK Arms
+        this.upperLen = 0.42;
+        this.foreLen = 0.44;
+        this.arms = [this._buildArm(-1, 'Rig_Arm_L'), this._buildArm(1, 'Rig_Arm_R')];
+
+        // Track swappable material meshes
+        this.bodyMeshes = [pelvisMesh, chest, trap, skull];
+        this.trimMeshes = [pecs, brow, muzzle];
+        this.accentMeshes = [core, eyeL, eyeR, this.arms[0].ring, this.arms[1].ring];
+
+        // Apply initial defaults
+        this.applyVisor(appState.visorId);
+        this.applyHeadgear(appState.headgearId);
+      }
+
+      _buildArm(side, name) {
+        const group = new THREE.Group();
+        group.name = name;
+        const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), this.secondaryMat);
+        const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.088, this.upperLen - 0.12, 5, 8), this.primaryMat);
+        upperArm.rotation.x = Math.PI / 2;
+        upperArm.position.z = this.upperLen / 2;
+        const upperPivot = new THREE.Group();
+        upperPivot.add(shoulder, upperArm);
+
+        const foreArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, this.foreLen - 0.10, 5, 8), this.secondaryMat);
+        foreArm.rotation.x = Math.PI / 2;
+        foreArm.position.z = this.foreLen / 2;
+        const forePivot = new THREE.Group();
+        forePivot.add(foreArm);
+
+        // Oversized gorilla knuckle hand
+        const hand = new THREE.Group();
+        const palm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.13, 0.18), this.primaryMat);
+        const knuckles = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.09), this.secondaryMat);
+        knuckles.position.set(0, -0.02, -0.10);
+        const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.10), this.primaryMat);
+        thumb.position.set(side * -0.10, -0.03, -0.02);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.018, 6, 16), this.accentMat);
+        ring.position.set(0, 0, 0.09);
+        hand.add(palm, knuckles, thumb, ring);
+
+        group.add(upperPivot, forePivot, hand);
+        this.root.add(group);
+        return { side, group, upperPivot, forePivot, hand, ring, shoulderLocal: new THREE.Vector3(side * 0.36, 0.38, -0.02) };
+      }
+
+      applySkin(skinId, primaryOverride = null, accentOverride = null) {
+        const s = SKINS_DB[skinId] || SKINS_DB.obsidian_prime;
+        const pCol = primaryOverride || s.primary;
+        const aCol = accentOverride || s.accent;
+
+        this.primaryMat.color.set(pCol);
+        this.primaryMat.roughness = s.roughness;
+        this.primaryMat.metalness = s.metalness;
+        this.secondaryMat.color.set(s.secondary);
+        this.accentMat.color.set(aCol);
+        this.accentMat.emissive.set(aCol);
+        this.accentMat.emissiveIntensity = appState.handGlowEnabled ? s.emissiveIntensity : 0.25;
+        this.holoMat.uniforms.uColor.value.set(aCol);
+
+        const useHolo = s.shader === 'holo';
+        this.usingHolo = useHolo;
+        for (const m of this.bodyMeshes) m.material = useHolo ? this.holoMat : this.primaryMat;
+        for (const m of this.trimMeshes) m.material = useHolo ? this.holoMat : this.secondaryMat;
+      }
+
+      applyVisor(visorId) {
+        this.visorGroup.clear();
+        if (visorId === 'none') return;
+        if (visorId === 'cyber_slit') {
+          const v = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.075, 0.06), this.accentMat);
+          v.position.set(0, 0.035, -0.205);
+          this.visorGroup.add(v);
+        } else if (visorId === 'hex_shield') {
+          const v = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.14, 6), this.accentMat);
+          v.rotation.z = Math.PI / 2;
+          v.position.set(0, 0.03, -0.17);
+          v.scale.set(0.55, 0.85, 0.9);
+          this.visorGroup.add(v);
+        } else if (visorId === 'rift_cyclops') {
+          const band = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.09, 0.40), this.secondaryMat);
+          band.position.set(0, 0.035, 0.0);
+          const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.05, 16), this.accentMat);
+          lens.rotation.x = Math.PI / 2;
+          lens.position.set(0, 0.035, -0.21);
+          this.visorGroup.add(band, lens);
+        }
+      }
+
+      applyHeadgear(hgId) {
+        this.headgearGroup.clear();
+        if (hgId === 'none') return;
+        if (hgId === 'obsidian_crown') {
+          const base = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.22, 0.07, 6), this.secondaryMat);
+          base.position.set(0, 0.22, 0);
+          this.headgearGroup.add(base);
+          for (let i = 0; i < 6; i++) {
+            const ang = (i / 6) * Math.PI * 2;
+            const spike = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.16, 4), i % 2 === 0 ? this.accentMat : this.secondaryMat);
+            spike.position.set(Math.cos(ang) * 0.18, 0.30, Math.sin(ang) * 0.18);
+            this.headgearGroup.add(spike);
+          }
+        } else if (hgId === 'demon_horns') {
+          for (const side of [-1, 1]) {
+            const horn = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.28, 6), this.accentMat);
+            horn.position.set(side * 0.18, 0.25, -0.06);
+            horn.rotation.z = side * -0.45;
+            horn.rotation.x = 0.28;
+            this.headgearGroup.add(horn);
+          }
+        } else if (hgId === 'halo_ring') {
+          const halo = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.022, 8, 24), this.accentMat);
+          halo.rotation.x = Math.PI / 2;
+          halo.position.set(0, 0.34, 0);
+          this.headgearGroup.add(halo);
+        }
+      }
+
+      updatePose(headLocalPos, headQuat, leftHandLocalPos, rightHandLocalPos, crouchFactor, hideFirstPersonHead = false) {
+        // Torso & pelvis follow head yaw + crouch compression
+        _e1.setFromQuaternion(headQuat, 'YXZ');
+        const bodyYaw = _e1.y;
+        this.root.position.set(headLocalPos.x, headLocalPos.y - (0.58 + crouchFactor * 0.18), headLocalPos.z);
+        this.root.rotation.set(0, bodyYaw, 0);
+
+        this.pelvis.position.set(0, -0.04 + (1 - crouchFactor) * 0.08, 0.10);
+        this.torso.position.set(0, 0.02, 0.06);
+        this.torso.rotation.x = 0.14 + (1 - crouchFactor) * 0.22;
+
+        this.head.position.set(0, 0.58, -0.02);
+        this.head.rotation.set(_e1.x * 0.85, 0, _e1.z * 0.35);
+        this.head.visible = !hideFirstPersonHead;
+
+        // Solve 2-bone IK for Left & Right arms in avatar root space
+        this.root.updateMatrixWorld();
+        const invRootPos = _v1.copy(this.root.position);
+        _q1.setFromAxisAngle(_up, -bodyYaw);
+
+        const targets = [leftHandLocalPos, rightHandLocalPos];
+        for (let i = 0; i < 2; i++) {
+          const arm = this.arms[i];
+          const target = _v2.copy(targets[i]).sub(invRootPos).applyQuaternion(_q1);
+          this._solveTwoBoneIK(arm, arm.shoulderLocal, target);
+        }
+      }
+
+      _solveTwoBoneIK(arm, shoulderPos, targetPos) {
+        const L1 = this.upperLen;
+        const L2 = this.foreLen;
+        const dir = _v3.copy(targetPos).sub(shoulderPos);
+        let dist = dir.length();
+        const maxReach = L1 + L2 - 0.01;
+        if (dist < 0.08) dist = 0.08;
+        if (dist > maxReach) {
+          dir.multiplyScalar(maxReach / dist);
+          dist = maxReach;
+        }
+        const cosA = clamp((L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist), -1, 1);
+        const angleA = Math.acos(cosA);
+
+        const dirN = _v4.copy(dir).normalize();
+        const hint = _v5.set(arm.side * 0.65, -0.35, 0.55).normalize();
+        const bendAxis = _v6.crossVectors(dirN, hint).normalize();
+        if (bendAxis.lengthSq() < 0.001) bendAxis.set(arm.side, 0, 0);
+
+        _q2.setFromAxisAngle(bendAxis, angleA);
+        const upperDir = _v5.copy(dirN).applyQuaternion(_q2).normalize();
+        const elbowPos = _v6.copy(shoulderPos).addScaledVector(upperDir, L1);
+
+        arm.upperPivot.position.copy(shoulderPos);
+        const elbowWorld = _v2.copy(elbowPos).applyMatrix4(this.root.matrixWorld);
+        arm.upperPivot.lookAt(elbowWorld);
+
+        const handWorld = _v2.copy(shoulderPos).add(dir).applyMatrix4(this.root.matrixWorld);
+        arm.forePivot.position.copy(elbowPos);
+        arm.forePivot.lookAt(handWorld);
+
+        arm.hand.position.copy(shoulderPos).add(dir);
+        dirN.applyQuaternion(this.root.quaternion);
+        arm.hand.lookAt(handWorld.add(dirN));
+        arm.ring.visible = appState.handGlowEnabled;
+      }
+    }
+
+    const playerAvatar = new GorillaRig(false);
+    rig.add(playerAvatar.root);
+
+    // Live mirrored Gorilla Avatar in the Lobby mirror (zero extra render pass)
+    const mirrorAvatar = new GorillaRig(true);
+    mirrorAvatar.root.visible = false;
+    scene.add(mirrorAvatar.root);
+
+    // Visible floating hand orbs for VR & desktop contact clarity
+    const handMarkers = [0, 1].map((i) => {
+      const grp = new THREE.Group();
+      const sphere = new THREE.Mesh(
+        new THREE.SphereGeometry(0.085, 12, 10),
+        new THREE.MeshBasicMaterial({ color: i === 0 ? 0x00f59b : 0xff6a00, transparent: true, opacity: 0.72, wireframe: true })
+      );
+      grp.add(sphere);
+      scene.add(grp);
+      return grp;
+    });
+
+    // Pooled wrist trails
+    const trailMax = 36;
+    const trails = [0, 1].map(() => {
+      const posArr = new Float32Array(trailMax * 3);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+      const mat = new THREE.LineBasicMaterial({ color: 0x00f59b, transparent: true, opacity: 0.72 });
+      const line = new THREE.Line(geo, mat);
+      line.frustumCulled = false;
+      scene.add(line);
+      return { line, posArr, mat };
+    });
+
+    function updateWristTrail(idx, worldPos) {
+      const tr = trails[idx];
+      const opt = TRAIL_OPTS.find((t) => t.id === appState.trailId);
+      if (!opt || opt.color === null || appState.phase !== 'ACTIVE') {
+        tr.line.visible = false;
+        return;
+      }
+      tr.line.visible = true;
+      tr.mat.color.setHex(opt.color);
+      const arr = tr.posArr;
+      for (let i = trailMax - 1; i > 0; i--) {
+        arr[i * 3] = arr[(i - 1) * 3];
+        arr[i * 3 + 1] = arr[(i - 1) * 3 + 1];
+        arr[i * 3 + 2] = arr[(i - 1) * 3 + 2];
+      }
+      arr[0] = worldPos.x; arr[1] = worldPos.y; arr[2] = worldPos.z;
+      tr.line.geometry.attributes.position.needsUpdate = true;
+    }
+
+    // =========================================================================
+    // 9. WORLD REGISTRY: COLLIDERS, PORTALS, EXCAVATION, SHARDS, BUTTONS
+    // =========================================================================
+    let activeWorldGroup = new THREE.Group();
+    activeWorldGroup.name = 'ActiveWorld_Root';
+    scene.add(activeWorldGroup);
+
+    let savedLobbyGroup = null;
+    const worldData = {
+      colliders: [],     // { type: 'box'|'cylinder'|'pad', mesh, center, half, radius, height, surface, launchDir, launchSpeed, moving, basePos, axis, amp, freq, phase, enabled, crumbleTimer }
+      excavateNodes: [], // { mesh, mat, hp, maxHp, stage, respawnTimer, shardDrop, layerName, collider }
+      portals: [],       // { id, targetPortalId, targetWorldId, pos, quat, normal, width, height, colorA, colorB, group, vortex }
+      shards: [],        // { mesh, pos, value, collected, respawnTimer }
+      updrafts: [],      // { min, max, force }
+      slapButtons: [],   // { mesh, baseZ, pressedTimer, action, label, mat }
+      mirrorWall: null,  // { z, centerX, floorY }
+      risingFloor: null, // { mesh, baseY, amp, freq, mat }
+      spinners: [],      // { mesh, center, speed, axis, radius, height }
+      stalker: null      // { mesh, pos, vel }
+    };
+
+    function clearWorldData() {
+      worldData.colliders.length = 0;
+      worldData.excavateNodes.length = 0;
+      worldData.portals.length = 0;
+      worldData.shards.length = 0;
+      worldData.updrafts.length = 0;
+      worldData.slapButtons.length = 0;
+      worldData.mirrorWall = null;
+      worldData.risingFloor = null;
+      worldData.spinners.length = 0;
+      worldData.stalker = null;
+    }
+
+    function addBox(group, name, x, y, z, w, h, d, surfaceId = 'OBSIDIAN_ROCK', customTint = null, opts = {}) {
+      const mat = assetManager.makeSurfaceMaterial(surfaceId, customTint);
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      mesh.name = `StaticCol_${name}`;
+      mesh.position.set(x, y, z);
+      group.add(mesh);
+
+      const col = {
+        type: opts.launchDir ? 'pad' : 'box',
+        mesh,
+        center: new THREE.Vector3(x, y, z),
+        basePos: new THREE.Vector3(x, y, z),
+        half: new THREE.Vector3(w / 2, h / 2, d / 2),
+        surface: SURFACE_PROFILES[surfaceId] || SURFACE_PROFILES.OBSIDIAN_ROCK,
+        launchDir: opts.launchDir ? opts.launchDir.clone().normalize() : null,
+        launchSpeed: opts.launchSpeed || 16.5,
+        moving: !!opts.moving,
+        moveAxis: opts.moveAxis || 'x',
+        moveAmp: opts.moveAmp || 0,
+        moveFreq: opts.moveFreq || 1.0,
+        movePhase: opts.movePhase || 0,
+        crumble: !!opts.crumble,
+        crumbleTimer: 0,
+        respawnTimer: 0,
+        enabled: true
+      };
+      worldData.colliders.push(col);
+      return col;
+    }
+
+    function addCylinder(group, name, x, y, z, r, h, surfaceId = 'OBSIDIAN_ROCK', customTint = null) {
+      const mat = assetManager.makeSurfaceMaterial(surfaceId, customTint);
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 14), mat);
+      mesh.name = `StaticCol_${name}`;
+      mesh.position.set(x, y, z);
+      group.add(mesh);
+      const col = {
+        type: 'cylinder',
+        mesh,
+        center: new THREE.Vector3(x, y, z),
+        basePos: new THREE.Vector3(x, y, z),
+        radius: r,
+        height: h,
+        halfY: h / 2,
+        surface: SURFACE_PROFILES[surfaceId] || SURFACE_PROFILES.OBSIDIAN_ROCK,
+        enabled: true
+      };
+      worldData.colliders.push(col);
+      return col;
+    }
+
+    function addTrimStrip(group, x, y, z, w, h, d, colorHex) {
+      const m = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, d),
+        new THREE.MeshBasicMaterial({ color: colorHex })
+      );
+      m.position.set(x, y, z);
+      group.add(m);
+      return m;
+    }
+
+    function addExcavateNode(group, name, x, y, z, w, h, d, maxHp = 80, shardDrop = 2, layerName = 'SHELF') {
+      const p = assetManager.proceduralMaps.magmaCrust;
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0x3b3532,
+        map: p.map,
+        emissive: new THREE.Color(0xff6a00),
+        emissiveMap: p.emissiveMap,
+        emissiveIntensity: 0.25,
+        roughness: 0.9,
+        metalness: 0.1
+      });
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      mesh.name = `Excavate_${name}`;
+      mesh.position.set(x, y, z);
+      mesh.userData = { maxHp, layerName };
+      group.add(mesh);
+
+      const col = {
+        type: 'box',
+        mesh,
+        center: new THREE.Vector3(x, y, z),
+        basePos: new THREE.Vector3(x, y, z),
+        half: new THREE.Vector3(w / 2, h / 2, d / 2),
+        surface: SURFACE_PROFILES.OBSIDIAN_ROCK,
+        enabled: true,
+        excavateNode: null
+      };
+      const node = { mesh, mat, hp: maxHp, maxHp, stage: 0, respawnTimer: 0, shardDrop, layerName, collider: col, basePos: new THREE.Vector3(x, y, z), shake: 0 };
+      col.excavateNode = node;
+      worldData.colliders.push(col);
+      worldData.excavateNodes.push(node);
+      return node;
+    }
+
+    function addShard(group, name, x, y, z, value = 1, colorHex = 0x00f59b) {
+      const scale = value >= 10 ? 0.58 : value >= 3 ? 0.34 : 0.24;
+      const mat = new THREE.MeshStandardMaterial({
+        color: colorHex, emissive: colorHex, emissiveIntensity: 1.5, roughness: 0.18, metalness: 0.65
+      });
+      const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(scale, 0), mat);
+      mesh.name = `Shard_${name}`;
+      mesh.position.set(x, y, z);
+      group.add(mesh);
+      worldData.shards.push({ mesh, baseY: y, pos: new THREE.Vector3(x, y, z), value, collected: false, respawnTimer: 0, colorHex });
+    }
+
+    function addUpdraft(group, x, yMin, yMax, z, rx, rz, force = 22) {
+      worldData.updrafts.push({
+        min: new THREE.Vector3(x - rx, yMin, z - rz),
+        max: new THREE.Vector3(x + rx, yMax, z + rz),
+        force
+      });
+      const h = yMax - yMin;
+      const geo = new THREE.CylinderGeometry(Math.min(rx, rz) * 0.78, Math.min(rx, rz) * 0.95, h, 10, 1, true);
+      const mat = new THREE.MeshBasicMaterial({ color: 0x00f59b, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false });
+      const cyl = new THREE.Mesh(geo, mat);
+      cyl.name = 'Updraft_Vent';
+      cyl.position.set(x, yMin + h / 2, z);
+      group.add(cyl);
+    }
+
+    function addPortal(group, id, targetPortalId, targetWorldId, x, y, z, yawRad, colorA, colorB, labelText, width = 2.6, height = 3.4) {
+      const pGrp = new THREE.Group();
+      pGrp.name = `Portal_${id}`;
+      pGrp.position.set(x, y, z);
+      pGrp.rotation.y = yawRad;
+      pGrp.userData = { portalId: id, targetPortalId, targetWorldId };
+
+      // Obsidian frame arches
+      const frameMat = new THREE.MeshStandardMaterial({ color: 0x151922, roughness: 0.55, metalness: 0.5 });
+      const pillarGeo = new THREE.BoxGeometry(0.32, height + 0.4, 0.46);
+      const pL = new THREE.Mesh(pillarGeo, frameMat); pL.position.set(-width / 2 - 0.12, 0, 0);
+      const pR = new THREE.Mesh(pillarGeo, frameMat); pR.position.set(width / 2 + 0.12, 0, 0);
+      const top = new THREE.Mesh(new THREE.BoxGeometry(width + 0.6, 0.34, 0.5), frameMat); top.position.set(0, height / 2 + 0.12, 0);
+
+      // Rim glow ring
+      const rim = new THREE.Mesh(
+        new THREE.TorusGeometry(Math.min(width, height) * 0.48, 0.08, 8, 28),
+        new THREE.MeshBasicMaterial({ color: colorA })
+      );
+      rim.scale.set(width / Math.min(width, height), height / Math.min(width, height), 1);
+
+      // Vortex GLSL plane
+      const vortexMat = createPortalVortexMaterial(colorA, colorB);
+      const vortex = new THREE.Mesh(new THREE.CircleGeometry(1, 28), vortexMat);
+      vortex.scale.set(width * 0.47, height * 0.47, 1);
+
+      // Directional arrival chevron pointing outward (+Z)
+      const chev = new THREE.Mesh(
+        new THREE.ConeGeometry(0.18, 0.45, 4),
+        new THREE.MeshBasicMaterial({ color: colorB })
+      );
+      chev.rotation.x = Math.PI / 2;
+      chev.position.set(0, height / 2 + 0.42, 0.25);
+
+      // Signage
+      const label = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.6, 0.62),
+        new THREE.MeshBasicMaterial({
+          map: ProceduralTextures.makeLabelTexture(labelText, targetWorldId ? 'RIFT GATE' : 'LINKED PAIR', `#${colorA.toString(16).padStart(6, '0')}`, 512, 128),
+          transparent: true
+        })
+      );
+      label.position.set(0, height / 2 + 0.85, 0.02);
+
+      pGrp.add(pL, pR, top, rim, vortex, chev, label);
+      group.add(pGrp);
+
+      const quat = new THREE.Quaternion().setFromAxisAngle(_up, yawRad);
+      const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(quat).normalize();
+      worldData.portals.push({
+        id, targetPortalId, targetWorldId, pos: new THREE.Vector3(x, y, z), quat, normal, width, height, colorA, colorB, group: pGrp, vortex
+      });
+    }
+
+    function addSlapButton(group, parentLocalPos, label, sublabel, accentHex, action) {
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0x1a202c, emissive: new THREE.Color(accentHex), emissiveIntensity: 0.4, roughness: 0.4, metalness: 0.4
+      });
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.34, 0.14), mat);
+      mesh.name = `SlapBtn_${label.replace(/\s+/g, '_')}`;
+      mesh.position.copy(parentLocalPos);
+
+      const face = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.80, 0.28),
+        new THREE.MeshBasicMaterial({ map: ProceduralTextures.makeLabelTexture(label, sublabel, accentHex, 320, 112), transparent: true })
+      );
+      face.position.set(0, 0, 0.075);
+      mesh.add(face);
+      group.add(mesh);
+
+      worldData.slapButtons.push({ mesh, basePos: parentLocalPos.clone(), pressedTimer: 0, action, label, mat, accentHex });
+      return mesh;
+    }
+
+    function buildPedestal(group, x, z, yaw, headerTitle, accentHex) {
+      const ped = new THREE.Group();
+      ped.position.set(x, 0, z);
+      ped.rotation.y = yaw;
+      const stand = new THREE.Mesh(
+        new THREE.BoxGeometry(1.18, 2.25, 0.36),
+        assetManager.makeSurfaceMaterial('OBSIDIAN_ROCK', 0x1c222d)
+      );
+      stand.position.set(0, 1.12, -0.14);
+      const header = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.12, 0.32),
+        new THREE.MeshBasicMaterial({ map: ProceduralTextures.makeLabelTexture(headerTitle, '', accentHex, 384, 110), transparent: true })
+      );
+      header.position.set(0, 2.04, 0.055);
+      ped.add(stand, header);
+      group.add(ped);
+      return ped;
+    }
+
+    // =========================================================================
+    // 10. 3D LOADING STAGE (OBSIDIAN VOID, CORE, 12-SEG ARC, LIVE TEXT)
+    // =========================================================================
+    const loadingStage = {
+      group: new THREE.Group(),
+      core: null,
+      ring: null,
+      arcSegs: [],
+      statusPlane: null,
+      statusMat: null,
+      progress: 0,
+      fading: false
+    };
+
+    function buildLoadingStage() {
+      const g = loadingStage.group;
+      g.name = 'LoadingStage_3D';
+      g.position.set(0, 1.6, -4.4);
+
+      const coreMat = createLoadingCoreMaterial();
+      const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.85, 1), coreMat);
+      loadingStage.core = core;
+
+      const wire = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(1.08, 0),
+        new THREE.MeshBasicMaterial({ color: 0x00f59b, wireframe: true, transparent: true, opacity: 0.48 })
+      );
+      loadingStage.ring = wire;
+
+      // 12-segment 3D progress arc
+      const arcGroup = new THREE.Group();
+      for (let i = 0; i < 12; i++) {
+        const ang = Math.PI * 1.35 - (i / 11) * Math.PI * 1.7;
+        const seg = new THREE.Mesh(
+          new THREE.BoxGeometry(0.24, 0.09, 0.09),
+          new THREE.MeshBasicMaterial({ color: 0x1a202c })
+        );
+        seg.position.set(Math.cos(ang) * 1.55, Math.sin(ang) * 1.55, 0);
+        seg.rotation.z = ang + Math.PI / 2;
+        arcGroup.add(seg);
+        loadingStage.arcSegs.push(seg);
+      }
+
+      const statusMat = new THREE.MeshBasicMaterial({
+        map: ProceduralTextures.makeLabelTexture('GILLA RIFT VR', 'INIT: Shaders', '#00f59b', 640, 180),
+        transparent: true
+      });
+      const statusPlane = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.9), statusMat);
+      statusPlane.position.set(0, -1.78, 0);
+      loadingStage.statusPlane = statusPlane;
+      loadingStage.statusMat = statusMat;
+
+      g.add(core, wire, arcGroup, statusPlane);
+      scene.add(g);
+    }
+
+    function setLoadingProgress(stepIdx, totalSteps, stageLabel) {
+      const frac = stepIdx / totalSteps;
+      loadingStage.progress = frac;
+      loadingStage.arcSegs.forEach((seg, i) => {
+        if ((i + 1) / loadingStage.arcSegs.length <= frac + 0.01) {
+          seg.material.color.setHex(i < 4 ? 0x00f59b : i < 8 ? 0xff6a00 : 0xff2244);
+        }
+      });
+      if (loadingStage.statusMat.map) loadingStage.statusMat.map.dispose();
+      loadingStage.statusMat.map = ProceduralTextures.makeLabelTexture('GILLA RIFT VR', stageLabel, frac < 0.7 ? '#00f59b' : '#ff6a00', 640, 180);
+      loadingStage.statusMat.needsUpdate = true;
+    }
+
+    // =========================================================================
+    // 11. BUILDERS FOR ALL 5 INTERCONNECTED WORLDS
+    // =========================================================================
+    function buildObsidianCore() {
+      const g = new THREE.Group();
+      g.name = 'Lobby_ObsidianCore';
+
+      // Main floor surrounding a central practice excavation pit (4x4 hole)
+      addBox(g, 'Floor_N', 0, -0.5, -7.2, 24, 1, 10.4, 'OBSIDIAN_ROCK');
+      addBox(g, 'Floor_S', 0, -0.5, 7.2, 24, 1, 10.4, 'OBSIDIAN_ROCK');
+      addBox(g, 'Floor_W', -7.2, -0.5, 0, 10.4, 1, 4.0, 'OBSIDIAN_ROCK');
+      addBox(g, 'Floor_E', 7.2, -0.5, 0, 10.4, 1, 4.0, 'OBSIDIAN_ROCK');
+
+      // Miniature Practice Excavation Pit
+      addBox(g, 'PitFloor', 0, -4.6, 0, 4.4, 1, 4.4, 'MAGMA_CRUST');
+      addBox(g, 'PitWall_N', 0, -2.5, -2.15, 4.2, 4.2, 0.3, 'OBSIDIAN_ROCK');
+      addBox(g, 'PitWall_S', 0, -2.5, 2.15, 4.2, 4.2, 0.3, 'OBSIDIAN_ROCK');
+      addBox(g, 'PitWall_W', -2.15, -2.5, 0, 0.3, 4.2, 4.2, 'OBSIDIAN_ROCK');
+      addBox(g, 'PitWall_E', 2.15, -2.5, 0, 0.3, 4.2, 4.2, 'OBSIDIAN_ROCK');
+      addExcavateNode(g, 'Practice_Crust_1', -1.0, -0.45, -1.0, 1.9, 0.5, 1.9, 45, 1, 'PRACTICE');
+      addExcavateNode(g, 'Practice_Crust_2', 1.0, -0.45, -1.0, 1.9, 0.5, 1.9, 45, 1, 'PRACTICE');
+      addExcavateNode(g, 'Practice_Crust_3', -1.0, -0.45, 1.0, 1.9, 0.5, 1.9, 45, 1, 'PRACTICE');
+      addExcavateNode(g, 'Practice_Crust_4', 1.0, -0.45, 1.0, 1.9, 0.5, 1.9, 45, 1, 'PRACTICE');
+      addShard(g, 'HubPitShard', 0, -2.4, 0, 2, 0xff6a00);
+      addUpdraft(g, 0, -4.1, 1.8, 0, 1.6, 1.6, 18.5);
+
+      // Perimeter obsidian walls + neon accent strips
+      addBox(g, 'Wall_N', 0, 6.2, -12.2, 25, 13.4, 0.8, 'OBSIDIAN_ROCK');
+      addBox(g, 'Wall_S', 0, 6.2, 12.2, 25, 13.4, 0.8, 'OBSIDIAN_ROCK');
+      addBox(g, 'Wall_W', -12.2, 6.2, 0, 0.8, 13.4, 25, 'OBSIDIAN_ROCK');
+      addBox(g, 'Wall_E', 12.2, 6.2, 0, 0.8, 13.4, 25, 'OBSIDIAN_ROCK');
+      addBox(g, 'Ceiling', 0, 12.8, 0, 25, 0.8, 25, 'OBSIDIAN_ROCK', 0x101319);
+
+      addTrimStrip(g, 0, 0.08, -11.7, 23.2, 0.12, 0.12, 0x00f59b);
+      addTrimStrip(g, 0, 0.08, 11.7, 23.2, 0.12, 0.12, 0xff2244);
+      addTrimStrip(g, -11.7, 0.08, 0, 0.12, 0.12, 23.2, 0xff6a00);
+      addTrimStrip(g, 11.7, 0.08, 0, 0.12, 0.12, 23.2, 0x00f59b);
+      addTrimStrip(g, 0, 12.2, -11.7, 23.2, 0.12, 0.12, 0xff6a00);
+
+      // Practice surface lab on East wall (Rock, Ice Slime, Magma Crust, Energy Pad)
+      addBox(g, 'Lab_SlimeWall', 11.4, 3.0, -3.5, 0.6, 5.2, 3.6, 'RIFT_ICE_SLIME');
+      addBox(g, 'Lab_MagmaPad', 9.2, 0.2, 3.5, 2.8, 0.4, 2.8, 'MAGMA_CRUST');
+      addBox(g, 'Lab_EnergyPad', 9.2, 0.2, -7.2, 2.4, 0.4, 2.4, 'ENERGY_PAD', null, { launchDir: new THREE.Vector3(-0.35, 1.0, 0), launchSpeed: 16.5 });
+      addBox(g, 'Catwalk_High', -9.2, 4.8, 0, 3.2, 0.45, 14.0, 'OBSIDIAN_ROCK');
+
+      // Climbing pillars
+      addCylinder(g, 'Pillar_NW', -7.2, 5.2, -6.6, 0.72, 10.4, 'OBSIDIAN_ROCK');
+      addCylinder(g, 'Pillar_NE', 7.2, 5.2, -6.6, 0.72, 10.4, 'OBSIDIAN_ROCK');
+      addCylinder(g, 'Pillar_SW', -7.2, 4.5, 6.2, 0.72, 9.0, 'RIFT_ICE_SLIME');
+      addCylinder(g, 'Pillar_SE', 7.2, 4.5, 6.2, 0.72, 9.0, 'OBSIDIAN_ROCK');
+
+      // Live Zero-Overhead Mirror Wall on South-West/North-East facing spawn
+      const mirrorZ = 10.9;
+      const mirrorFrame = new THREE.Mesh(
+        new THREE.BoxGeometry(4.4, 3.8, 0.16),
+        new THREE.MeshStandardMaterial({ color: 0x0b0f16, roughness: 0.2, metalness: 0.85 })
+      );
+      mirrorFrame.name = 'Lobby_MirrorFrame';
+      mirrorFrame.position.set(0, 1.9, mirrorZ + 0.08);
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 3.4), createMirrorGlassMaterial());
+      glass.position.set(0, 1.9, mirrorZ);
+      glass.rotation.y = Math.PI;
+      const mirrorTag = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.6, 0.48),
+        new THREE.MeshBasicMaterial({ map: ProceduralTextures.makeLabelTexture('RIFT MIRROR', 'LIVE AVATAR REFLECTION', '#00f59b', 512, 104), transparent: true })
+      );
+      mirrorTag.position.set(0, 4.08, mirrorZ - 0.02);
+      mirrorTag.rotation.y = Math.PI;
+      g.add(mirrorFrame, glass, mirrorTag);
+      worldData.mirrorWall = { z: mirrorZ, centerX: 0, floorY: 0 };
+
+      // 4 Stage Portals along North Wall
+      addPortal(g, 'hub_to_pits', 'pits_return', 'abyssal_pits', -7.6, 1.85, -11.3, 0, 0xff6a00, 0xff2244, 'ABYSSAL PITS');
+      addPortal(g, 'hub_to_jungle', 'jungle_return', 'cyber_jungle', -2.55, 1.85, -11.3, 0, 0x00f59b, 0x22ffbb, 'CYBER JUNGLE');
+      addPortal(g, 'hub_to_zerog', 'zerog_return', 'zerog_arena', 2.55, 1.85, -11.3, 0, 0xff6a00, 0x00f59b, 'ZERO-G RIFT');
+      addPortal(g, 'hub_to_lava', 'lava_return', 'lava_reactor', 7.6, 1.85, -11.3, 0, 0xff2244, 0xff6a00, 'LAVA REACTOR');
+
+      // Physical 3D Slap-Button Pedestals (Play, Stages, Wardrobe, Comfort, Export)
+      const pedPlay = buildPedestal(g, -4.6, 4.2, 0.6, 'PLAY & MODE', '#00f59b');
+      addSlapButton(pedPlay, new THREE.Vector3(0, 1.50, 0.08), 'ENTER PITS', 'WORLD 02', '#ff6a00', () => loadWorld('abyssal_pits'));
+      addSlapButton(pedPlay, new THREE.Vector3(0, 1.06, 0.08), 'RIFT TAG', 'TOGGLE ROUND', '#ff2244', () => toggleTagMode());
+      addSlapButton(pedPlay, new THREE.Vector3(0, 0.62, 0.08), 'RESCUE', 'TOTEM PULL', '#00f59b', () => rescuePlayer());
+
+      const pedSkin = buildPedestal(g, 4.6, 4.2, -0.6, 'WARDROBE', '#ff6a00');
+      addSlapButton(pedSkin, new THREE.Vector3(0, 1.50, 0.08), 'NEXT SKIN', 'SKINS_DB', '#00f59b', () => cycleOption('skin'));
+      addSlapButton(pedSkin, new THREE.Vector3(0, 1.06, 0.08), 'NEXT VISOR', 'OPTICS', '#ff6a00', () => cycleOption('visor'));
+      addSlapButton(pedSkin, new THREE.Vector3(0, 0.62, 0.08), 'HEADGEAR', 'CROWN/HORNS', '#ff2244', () => cycleOption('headgear'));
+
+      const pedUtil = buildPedestal(g, -9.2, 0.2, Math.PI / 2, 'COMFORT & GLB', '#ff2244');
+      addSlapButton(pedUtil, new THREE.Vector3(0, 1.50, 0.08), 'SNAP TURN', '30 / 45 / 60', '#00f59b', () => cycleOption('snap'));
+      addSlapButton(pedUtil, new THREE.Vector3(0, 1.06, 0.08), 'EXPORT AVATAR', 'GODOT .GLB', '#ff6a00', () => exportGLB('avatar'));
+      addSlapButton(pedUtil, new THREE.Vector3(0, 0.62, 0.08), 'EXPORT LOBBY', 'GODOT .GLB', '#ff2244', () => exportGLB('lobby'));
+
+      return g;
+    }
+
+    function buildAbyssalPits() {
+      const g = new THREE.Group();
+      g.name = 'World_AbyssalPits';
+
+      // Stratified shaft walls around 16x16 pit descending to -48m
+      const depth = 52;
+      addBox(g, 'Shaft_N', 0, -24, -12, 24, depth, 1, 'OBSIDIAN_ROCK');
+      addBox(g, 'Shaft_S', 0, -24, 12, 24, depth, 1, 'OBSIDIAN_ROCK');
+      addBox(g, 'Shaft_W', -12, -24, 0, 1, depth, 24, 'OBSIDIAN_ROCK');
+      addBox(g, 'Shaft_E', 12, -24, 0, 1, depth, 24, 'OBSIDIAN_ROCK');
+
+      // STRATUM 1: Upper Rim (0 to -4m)
+      addBox(g, 'Rim_S', 0, -0.5, 9.0, 22, 1, 5.2, 'OBSIDIAN_ROCK');
+      addBox(g, 'Rim_N', 0, -0.5, -9.0, 22, 1, 5.2, 'OBSIDIAN_ROCK');
+      addTrimStrip(g, 0, 0.06, 6.4, 21, 0.14, 0.14, 0x00f59b);
+      addPortal(g, 'pits_return', 'hub_to_pits', 'obsidian_core', 0, 1.85, 11.1, Math.PI, 0x00f59b, 0xff6a00, 'RETURN HUB');
+      addExcavateNode(g, 'RimSeal_1', -3.5, -0.45, 0, 5.0, 0.7, 5.5, 65, 2, 'UPPER RIM');
+      addExcavateNode(g, 'RimSeal_2', 3.5, -0.45, 0, 5.0, 0.7, 5.5, 65, 2, 'UPPER RIM');
+      addShard(g, 'RimShard_1', -6.5, 1.3, 7.6, 1, 0x00f59b);
+      addShard(g, 'RimShard_2', 6.5, 1.3, 7.6, 1, 0x00f59b);
+
+      // STRATUM 2: Fracture Shelf (-4 to -14m)
+      addBox(g, 'Shelf_W', -7.8, -10.5, 0, 6.8, 0.9, 12.0, 'OBSIDIAN_ROCK');
+      addBox(g, 'Shelf_E', 7.8, -12.8, 2.0, 6.8, 0.9, 11.0, 'OBSIDIAN_ROCK');
+      addTrimStrip(g, -4.4, -10.0, 0, 0.15, 0.15, 12, 0xff6a00);
+      addExcavateNode(g, 'ShelfPlug_W', 0, -10.5, -3.2, 6.2, 0.85, 4.4, 85, 3, 'FRACTURE SHELF');
+      addShard(g, 'ShelfShard_1', -8.0, -8.8, -2.5, 2, 0xff6a00);
+      addShard(g, 'ShelfShard_2', 8.0, -11.0, 4.0, 2, 0xff6a00);
+
+      // STRATUM 3: Crystal Cavern (-14 to -26m)
+      addBox(g, 'Crystal_BankN', 0, -20.5, -7.2, 16, 1.0, 6.5, 'RIFT_ICE_SLIME');
+      addBox(g, 'Crystal_Bridge', 0, -22.5, 0, 4.2, 0.6, 7.6, 'OBSIDIAN_ROCK', null, { crumble: true });
+      addBox(g, 'Crystal_LedgeS', 0, -24.0, 7.5, 14, 1.0, 6.2, 'RIFT_ICE_SLIME');
+      addTrimStrip(g, 0, -19.8, -4.0, 15, 0.16, 0.16, 0x00f59b);
+      addShard(g, 'CrystalShard_1', -4.2, -18.8, -7.2, 3, 0x00f59b);
+      addShard(g, 'CrystalShard_2', 4.2, -18.8, -7.2, 3, 0x00f59b);
+      addShard(g, 'CrystalShard_3', 0, -21.0, 0, 3, 0x00f59b);
+
+      // STRATUM 4: Magma Floor (-26 to -38m)
+      addBox(g, 'Magma_IslandL', -6.8, -32.0, -2.5, 6.5, 1.0, 7.5, 'MAGMA_CRUST');
+      addBox(g, 'Magma_IslandR', 6.8, -34.0, 2.5, 6.5, 1.0, 7.5, 'MAGMA_CRUST');
+      addBox(g, 'Magma_Launch', 0, -35.5, -7.5, 3.6, 0.7, 3.6, 'ENERGY_PAD', null, { launchDir: new THREE.Vector3(0, 1.0, 0.25), launchSpeed: 21.0 });
+      addUpdraft(g, -6.5, -37.0, -12.0, 6.5, 2.8, 2.8, 22.5);
+      addUpdraft(g, 6.5, -37.0, -12.0, -6.5, 2.8, 2.8, 22.5);
+      addTrimStrip(g, 0, -31.0, -11.4, 22, 0.2, 0.2, 0xff2244);
+
+      // STRATUM 5: Void Core (-38 to -48m)
+      addBox(g, 'VoidCore_Floor', 0, -47.0, 0, 23, 1.2, 23, 'OBSIDIAN_ROCK', 0x100c14);
+      addExcavateNode(g, 'CoreShield_1', 0, -44.2, 2.2, 3.8, 3.2, 0.7, 110, 4, 'VOID CORE');
+      addExcavateNode(g, 'CoreShield_2', 0, -44.2, -2.2, 3.8, 3.2, 0.7, 110, 4, 'VOID CORE');
+      addShard(g, 'VOID_CORE_ARTIFACT', 0, -44.0, 0, 10, 0xff2244);
+      addPortal(g, 'pits_core_exit', 'hub_to_pits', 'obsidian_core', 0, -44.5, -10.5, 0, 0xff2244, 0x00f59b, 'CORE EXIT HUB');
+
+      return g;
+    }
+
+    function buildCyberJungle() {
+      const g = new THREE.Group();
+      g.name = 'World_CyberJungle';
+      addBox(g, 'BaseIsland', 0, -0.5, 9.5, 11, 1, 9, 'OBSIDIAN_ROCK');
+      addPortal(g, 'jungle_return', 'hub_to_jungle', 'obsidian_core', 0, 1.85, 13.4, Math.PI, 0x00f59b, 0xff6a00, 'RETURN HUB');
+
+      // Elevated canopy monoliths & neon vine beams
+      const trunks = [
+        [-6, 4, 2, 1.1, 16], [6, 5, 1, 1.2, 18], [0, 7, -6, 1.5, 24],
+        [-10, 8, -10, 1.2, 26], [10, 9, -11, 1.2, 28], [0, 12, -18, 1.8, 32]
+      ];
+      trunks.forEach(([x, y, z, r, h], i) => {
+        addCylinder(g, `Trunk_${i}`, x, y - h / 2 + 5, z, r, h, i % 2 === 0 ? 'OBSIDIAN_ROCK' : 'RIFT_ICE_SLIME');
+        addTrimStrip(g, x, y + 4.8, z, r * 2.1, 0.16, r * 2.1, i % 2 === 0 ? 0x00f59b : 0xff6a00);
+      });
+
+      // Canopy beams (swing/push walkways)
+      addBox(g, 'Beam_1', -3, 2.2, 4.5, 2.2, 0.5, 9.5, 'RIFT_ICE_SLIME');
+      addBox(g, 'Beam_2', 3, 4.5, 0.5, 2.2, 0.5, 9.5, 'OBSIDIAN_ROCK');
+      addBox(g, 'Beam_3', -4.5, 6.8, -5.0, 9.0, 0.5, 2.2, 'OBSIDIAN_ROCK');
+      addBox(g, 'Beam_4', 4.5, 9.2, -9.5, 9.0, 0.5, 2.2, 'RIFT_ICE_SLIME');
+      addBox(g, 'Summit_Crown', 0, 13.5, -18.0, 8.5, 1.0, 8.5, 'OBSIDIAN_ROCK');
+      addBox(g, 'Jungle_Pad1', 0, 0.15, 6.0, 2.4, 0.35, 2.4, 'ENERGY_PAD', null, { launchDir: new THREE.Vector3(0, 0.9, -0.45), launchSpeed: 17.5 });
+      addBox(g, 'Jungle_Pad2', 0, 9.5, -11.5, 2.4, 0.35, 2.4, 'ENERGY_PAD', null, { launchDir: new THREE.Vector3(0, 0.95, -0.35), launchSpeed: 16.5 });
+
+      // Shards & Summit Reward
+      addShard(g, 'JShard_1', -3, 3.8, 2.5, 2, 0x00f59b);
+      addShard(g, 'JShard_2', 3, 6.2, -1.0, 2, 0x00f59b);
+      addShard(g, 'JShard_3', -4.5, 8.6, -5.0, 3, 0xff6a00);
+      addShard(g, 'JShard_4', 4.5, 11.0, -9.5, 3, 0xff6a00);
+      addShard(g, 'JShard_Summit', 0, 15.6, -18.0, 10, 0x00f59b);
+
+      addBox(g, 'SafetyFloor', 0, -14, -4, 42, 1, 46, 'MAGMA_CRUST');
+      addUpdraft(g, 0, -13, 14, -4, 5.5, 5.5, 20.0);
+      return g;
+    }
+
+    function buildZeroGArena() {
+      const g = new THREE.Group();
+      g.name = 'World_ZeroGArena';
+
+      addBox(g, 'Arena_Floor', 0, -0.6, 0, 34, 1.2, 34, 'OBSIDIAN_ROCK');
+      addBox(g, 'Arena_WallN', 0, 9, -17, 34, 20, 1, 'RIFT_ICE_SLIME');
+      addBox(g, 'Arena_WallS', 0, 9, 17, 34, 20, 1, 'RIFT_ICE_SLIME');
+      addBox(g, 'Arena_WallW', -17, 9, 0, 1, 20, 34, 'OBSIDIAN_ROCK');
+      addBox(g, 'Arena_WallE', 17, 9, 0, 1, 20, 34, 'OBSIDIAN_ROCK');
+      addBox(g, 'Arena_Ceil', 0, 19, 0, 34, 1, 34, 'OBSIDIAN_ROCK');
+
+      addPortal(g, 'zerog_return', 'hub_to_zerog', 'obsidian_core', 0, 2.0, 16.0, Math.PI, 0xff6a00, 0x00f59b, 'RETURN HUB');
+
+      // Paired Momentum Portals A <-> B and C <-> D
+      addPortal(g, 'zerog_A', 'zerog_B', null, -14.8, 3.2, 0, Math.PI / 2, 0x00f59b, 0xff6a00, 'RIFT A');
+      addPortal(g, 'zerog_B', 'zerog_A', null, 14.8, 10.5, -5.0, -Math.PI / 2, 0xff6a00, 0x00f59b, 'RIFT B');
+      addPortal(g, 'zerog_C', 'zerog_D', null, 0, 2.5, -15.4, 0, 0xff2244, 0xff6a00, 'RIFT C');
+      addPortal(g, 'zerog_D', 'zerog_C', null, 0, 13.5, 13.0, Math.PI, 0xff6a00, 0xff2244, 'RIFT D');
+
+      // Floating boost cubes & launch pads
+      addBox(g, 'Cube_Center', 0, 4.5, 0, 4.2, 4.2, 4.2, 'OBSIDIAN_ROCK');
+      addBox(g, 'Cube_L', -8.0, 7.0, -6.5, 3.2, 1.0, 3.2, 'RIFT_ICE_SLIME');
+      addBox(g, 'Cube_R', 8.0, 7.0, 6.5, 3.2, 1.0, 3.2, 'RIFT_ICE_SLIME');
+      addBox(g, 'Pad_W', -11.0, 0.2, 8.0, 2.8, 0.4, 2.8, 'ENERGY_PAD', null, { launchDir: new THREE.Vector3(0.4, 1.0, -0.35), launchSpeed: 15.0 });
+      addBox(g, 'Pad_E', 11.0, 0.2, -8.0, 2.8, 0.4, 2.8, 'ENERGY_PAD', null, { launchDir: new THREE.Vector3(-0.4, 1.0, 0.35), launchSpeed: 15.0 });
+
+      // Rotating geometric hazard blades
+      const spinMat = new THREE.MeshStandardMaterial({ color: 0xff2244, emissive: 0xff2244, emissiveIntensity: 1.4 });
+      for (let i = 0; i < 2; i++) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.65, 0.65), spinMat);
+        bar.name = `Hazard_Spinner_${i}`;
+        bar.position.set(0, 2.6 + i * 7.2, 0);
+        g.add(bar);
+        worldData.spinners.push({ mesh: bar, center: bar.position.clone(), speed: i === 0 ? 1.15 : -0.95, halfLen: 5.75 });
+      }
+
+      // Shards orbiting upper arena
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2;
+        addShard(g, `ZGShard_${i}`, Math.cos(ang) * 9.5, 5.2 + (i % 2) * 4.5, Math.sin(ang) * 9.5, 2, i % 2 === 0 ? 0x00f59b : 0xff6a00);
+      }
+      return g;
+    }
+
+    function buildLavaReactor() {
+      const g = new THREE.Group();
+      g.name = 'World_LavaReactor';
+
+      // Start platform + gauntlet walls
+      addBox(g, 'StartPad', 0, -0.2, 13.5, 8.5, 1.0, 6.0, 'OBSIDIAN_ROCK');
+      addPortal(g, 'lava_return', 'hub_to_lava', 'obsidian_core', 0, 2.1, 16.0, Math.PI, 0xff2244, 0xff6a00, 'RETURN HUB');
+
+      // Tight wall-run gauntlet corridors
+      addBox(g, 'RunWall_L1', -3.6, 4.5, 4.0, 0.8, 9.0, 12.0, 'OBSIDIAN_ROCK');
+      addBox(g, 'RunWall_R1', 3.6, 4.5, 4.0, 0.8, 9.0, 12.0, 'RIFT_ICE_SLIME');
+      addBox(g, 'Trim_L', -3.15, 3.2, 4.0, 0.14, 0.14, 11.8, 0xff6a00);
+      addBox(g, 'Trim_R', 3.15, 3.2, 4.0, 0.14, 0.14, 11.8, 0x00f59b);
+
+      // Moving piston slabs
+      addBox(g, 'Slab_1', 0, 2.2, -3.5, 5.0, 0.8, 3.2, 'OBSIDIAN_ROCK', null, { moving: true, moveAxis: 'x', moveAmp: 5.5, moveFreq: 1.05, movePhase: 0 });
+      addBox(g, 'Slab_2', 0, 4.6, -9.2, 5.0, 0.8, 3.2, 'MAGMA_CRUST', null, { moving: true, moveAxis: 'x', moveAmp: 6.2, moveFreq: 1.25, movePhase: 1.8 });
+      addBox(g, 'Slab_3', 0, 7.2, -14.8, 5.2, 0.8, 3.4, 'OBSIDIAN_ROCK', null, { moving: true, moveAxis: 'y', moveAmp: 1.8, moveFreq: 0.9, movePhase: 0.7 });
+
+      // Bounce pad & Extraction sanctuary
+      addBox(g, 'LavaBoost', 0, 0.6, 7.5, 2.6, 0.5, 2.6, 'ENERGY_PAD', null, { launchDir: new THREE.Vector3(0, 0.92, -0.4), launchSpeed: 18.0 });
+      addBox(g, 'Extract_Deck', 0, 9.5, -21.5, 10.0, 1.0, 8.0, 'OBSIDIAN_ROCK');
+      addShard(g, 'ReactorCore', 0, 11.6, -19.5, 10, 0xff6a00);
+      addPortal(g, 'lava_extract', 'hub_to_lava', 'obsidian_core', 0, 11.9, -24.8, 0, 0x00f59b, 0xff2244, 'EXTRACT TO HUB');
+
+      // Timed rising molten magma hazard floor (custom GLSL)
+      const lavaMat = createLavaFloorMaterial();
+      const lavaMesh = new THREE.Mesh(new THREE.PlaneGeometry(48, 60), lavaMat);
+      lavaMesh.name = 'Hazard_RisingLava';
+      lavaMesh.rotation.x = -Math.PI / 2;
+      lavaMesh.position.set(0, -3.5, -5.0);
+      g.add(lavaMesh);
+      worldData.risingFloor = { mesh: lavaMesh, baseY: -2.2, amp: 2.3, freq: 0.34, mat: lavaMat };
+
+      return g;
+    }
+
+    function spawnStalker() {
+      const grp = new THREE.Group();
+      grp.name = 'RiftStalker_Entity';
+      const body = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.68, 0),
+        new THREE.MeshStandardMaterial({ color: 0x1e080d, emissive: 0xff2244, emissiveIntensity: 1.9, roughness: 0.25, metalness: 0.7 })
+      );
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.95, 0.06, 6, 18),
+        new THREE.MeshBasicMaterial({ color: 0xff6a00 })
+      );
+      ring.rotation.x = Math.PI / 2;
+      grp.add(body, ring);
+      const startPos = rig.position.clone().add(new THREE.Vector3(0, 6.0, -10.0));
+      grp.position.copy(startPos);
+      activeWorldGroup.add(grp);
+      worldData.stalker = { mesh: grp, ring, pos: startPos.clone(), vel: new THREE.Vector3() };
+    }
+
+    function loadWorld(worldId, arrivalPortalId = null, incomingVel = null, yawDelta = 0) {
+      const def = WORLD_DEFS.find((w) => w.id === worldId) || WORLD_DEFS[0];
+      appState.worldId = def.id;
+      appState.currentLayer = def.short;
+
+      // Remove old world group cleanly
+      if (activeWorldGroup) {
+        scene.remove(activeWorldGroup);
+        activeWorldGroup = null;
+      }
+      clearWorldData();
+
+      // Build requested world
+      if (def.id === 'obsidian_core') {
+        activeWorldGroup = buildObsidianCore();
+        savedLobbyGroup = activeWorldGroup;
+      } else if (def.id === 'abyssal_pits') {
+        activeWorldGroup = buildAbyssalPits();
+      } else if (def.id === 'cyber_jungle') {
+        activeWorldGroup = buildCyberJungle();
+      } else if (def.id === 'zerog_arena') {
+        activeWorldGroup = buildZeroGArena();
+      } else {
+        activeWorldGroup = buildLavaReactor();
+      }
+      scene.add(activeWorldGroup);
+
+      // Update atmosphere & fog
+      scene.background.setHex(def.fogColor);
+      scene.fog.color.setHex(def.fogColor);
+      hemiLight.groundColor.setHex(def.ambientHex);
+
+      // Determine spawn or portal arrival
+      if (arrivalPortalId) {
+        const dest = worldData.portals.find((p) => p.id === arrivalPortalId);
+        if (dest) {
+          rig.position.copy(dest.pos).addScaledVector(dest.normal, 1.35);
+          rig.position.y -= 1.1;
+          if (incomingVel) {
+            physics.vel.copy(incomingVel);
+            const vn = physics.vel.dot(dest.normal);
+            if (vn < 5.8) physics.vel.addScaledVector(dest.normal, 5.8 - vn);
+          } else {
+            physics.vel.copy(dest.normal).multiplyScalar(6.5);
+          }
+          rig.rotation.y += yawDelta;
+          appState.portalCooldown = PORTAL_COOLDOWN;
+        } else {
+          rig.position.copy(def.spawn);
+          physics.vel.set(0, 0, 0);
+        }
+      } else {
+        rig.position.copy(def.spawn);
+        rig.rotation.y = 0;
+        physics.vel.set(0, 0, 0);
+      }
+
+      physics.lastSafeCheckpoint.copy(rig.position);
+      physics.resetAnchors();
+      mirrorAvatar.root.visible = (def.id === 'obsidian_core');
+
+      if (appState.tagMode) spawnStalker();
+      syncHUD();
+      showToast(`WORLD: ${def.name.toUpperCase()}`);
+    }
+
+    // =========================================================================
+    // 12. INPUT, DESKTOP SIMULATION & FIXED-TIMESTEP PHYSICS ENGINE
+    // =========================================================================
+    const keys = {};
+    let desktopPitch = 0;
+    let desktopYaw = 0;
+    let leftReach = 0;
+    let rightReach = 0;
+    let leftHeld = false;
+    let rightHeld = false;
+    let prevLHeld = false;
+    let prevRHeld = false;
+
+    function makeHandState(idx) {
+      const history = [];
+      for (let i = 0; i < VEL_HISTORY_LEN; i++) history.push(new THREE.Vector3());
+      return {
+        idx,
+        worldPos: new THREE.Vector3(),
+        prevWorldPos: new THREE.Vector3(),
+        worldVel: new THREE.Vector3(),
+        localPos: new THREE.Vector3(idx === 0 ? -0.32 : 0.32, 1.18, -0.45),
+        velHistory: history,
+        histCursor: 0,
+        anchored: false,
+        anchorWorldPos: new THREE.Vector3(),
+        anchorNormal: new THREE.Vector3(0, 1, 0),
+        anchorMat: SURFACE_PROFILES.OBSIDIAN_ROCK,
+        anchorCol: null,
+        lastPadTime: -10,
+        lastBtnTime: -10,
+        initialized: false
+      };
+    }
+
+    const physics = {
+      vel: new THREE.Vector3(),
+      lastSafeCheckpoint: new THREE.Vector3(0, 0.2, 6.2),
+      grounded: false,
+      crouchFactor: 1.0,
+      hands: [makeHandState(0), makeHandState(1)],
+      accumulator: 0,
+      snapLatchL: false,
+      snapLatchR: false,
+
+      resetAnchors() {
+        for (const h of this.hands) {
+          h.anchored = false;
+          h.anchorCol = null;
+          h.initialized = false;
+        }
+      },
+
+      pushHandVel(hand, v) {
+        hand.velHistory[hand.histCursor].copy(v);
+        hand.histCursor = (hand.histCursor + 1) % VEL_HISTORY_LEN;
+      },
+
+      avgHandVel(hand, out) {
+        out.set(0, 0, 0);
+        for (let i = 0; i < VEL_HISTORY_LEN; i++) out.add(hand.velHistory[i]);
+        return out.multiplyScalar(1 / VEL_HISTORY_LEN);
+      },
+
+      closestPointOnBox(pt, col, outClosest, outNormal) {
+        const cx = col.center.x, cy = col.center.y, cz = col.center.z;
+        const hx = col.half.x, hy = col.half.y, hz = col.half.z;
+        const clx = clamp(pt.x, cx - hx, cx + hx);
+        const cly = clamp(pt.y, cy - hy, cy + hy);
+        const clz = clamp(pt.z, cz - hz, cz + hz);
+        outClosest.set(clx, cly, clz);
+
+        const dx = pt.x - clx, dy = pt.y - cly, dz = pt.z - clz;
+        const distSq = dx * dx + dy * dy + dz * dz;
+        if (distSq > 1e-8) {
+          const d = Math.sqrt(distSq);
+          outNormal.set(dx / d, dy / d, dz / d);
+          return d;
+        }
+        // Inside box: find nearest face MTV
+        const px = hx - Math.abs(pt.x - cx);
+        const py = hy - Math.abs(pt.y - cy);
+        const pz = hz - Math.abs(pt.z - cz);
+        if (px <= py && px <= pz) {
+          outNormal.set(pt.x >= cx ? 1 : -1, 0, 0);
+          outClosest.set(cx + outNormal.x * hx, pt.y, pt.z);
+          return -px;
+        } else if (py <= px && py <= pz) {
+          outNormal.set(0, pt.y >= cy ? 1 : -1, 0);
+          outClosest.set(pt.x, cy + outNormal.y * hy, pt.z);
+          return -py;
+        }
+        outNormal.set(0, 0, pt.z >= cz ? 1 : -1);
+        outClosest.set(pt.x, pt.y, cz + outNormal.z * hz);
+        return -pz;
+      },
+
+      closestPointOnCylinder(pt, col, outClosest, outNormal) {
+        const dx = pt.x - col.center.x;
+        const dz = pt.z - col.center.z;
+        const minY = col.center.y - col.halfY;
+        const maxY = col.center.y + col.halfY;
+        if (pt.y < minY - 0.5 || pt.y > maxY + 0.5) return 999;
+        const cly = clamp(pt.y, minY, maxY);
+        const rDist = Math.sqrt(dx * dx + dz * dz);
+        if (rDist > 1e-6) {
+          const nx = dx / rDist, nz = dz / rDist;
+          outNormal.set(nx, 0, nz);
+          outClosest.set(col.center.x + nx * col.radius, cly, col.center.z + nz * col.radius);
+          return Math.sqrt((pt.x - outClosest.x) ** 2 + (pt.y - cly) ** 2 + (pt.z - outClosest.z) ** 2) * (rDist < col.radius && pt.y > minY && pt.y < maxY ? -1 : 1);
+        }
+        outNormal.set(1, 0, 0);
+        outClosest.set(col.center.x + col.radius, cly, col.center.z);
+        return -col.radius;
+      },
+
+      updateDynamicWorldObjects(t, dt) {
+        for (const col of worldData.colliders) {
+          if (col.moving) {
+            const offset = Math.sin(t * col.moveFreq + col.movePhase) * col.moveAmp;
+            col.center.copy(col.basePos);
+            col.center[col.moveAxis] += offset;
+            col.mesh.position.copy(col.center);
+          }
+          if (col.crumble && !col.enabled) {
+            col.respawnTimer -= dt;
+            if (col.respawnTimer <= 0) {
+              col.enabled = true; col.mesh.visible = true; col.crumbleTimer = 0;
+            }
+          } else if (col.crumble && col.crumbleTimer > 0) {
+            col.crumbleTimer -= dt;
+            col.mesh.position.x = col.basePos.x + (Math.random() - 0.5) * 0.08;
+            if (col.crumbleTimer <= 0) {
+              col.enabled = false; col.mesh.visible = false; col.respawnTimer = 6.5;
+              particles.burst(col.center, 12, 0xff6a00, 1.5, 5.0, 0.55, 1.0, 1.2);
+              audioEngine.playDigBreak();
+            }
+          }
+        }
+
+        // Excavation respawn & crack shake
+        for (const node of worldData.excavateNodes) {
+          if (node.hp <= 0) {
+            node.respawnTimer -= dt;
+            if (node.respawnTimer <= 0) {
+              node.hp = node.maxHp;
+              node.stage = 0;
+              node.mesh.visible = true;
+              node.collider.enabled = true;
+              node.mat.emissiveIntensity = 0.25;
+              node.mesh.position.copy(node.basePos);
+            }
+          } else if (node.shake > 0) {
+            node.shake -= dt;
+            node.mesh.position.x = node.basePos.x + (Math.random() - 0.5) * 0.05;
+            node.mesh.position.y = node.basePos.y + (Math.random() - 0.5) * 0.05;
+          } else {
+            node.mesh.position.copy(node.basePos);
+          }
+        }
+
+        // Rotating hazard spinners (Zero-G Arena)
+        for (const sp of worldData.spinners) {
+          sp.mesh.rotation.y += sp.speed * dt;
+        }
+
+        // Rising magma hazard floor (Lava Reactor)
+        if (worldData.risingFloor) {
+          const rf = worldData.risingFloor;
+          rf.mesh.position.y = rf.baseY + Math.sin(t * rf.freq) * rf.amp;
+          if (rig.position.y + 0.15 < rf.mesh.position.y) {
+            this.vel.y = Math.max(this.vel.y, 13.5);
+            appState.flashColor = '#ff2244'; appState.flashAlpha = 0.45;
+            audioEngine.playSlap('MAGMA_CRUST', 8);
+            particles.burst(rig.position, 14, 0xff6a00, 2, 7, 0.5, 0.8, 1.1);
+          }
+        }
+
+        // 3D slap button spring return
+        for (const b of worldData.slapButtons) {
+          if (b.pressedTimer > 0) {
+            b.pressedTimer -= dt;
+            b.mesh.position.z = b.basePos.z - 0.05;
+            b.mat.emissiveIntensity = 1.4;
+          } else {
+            b.mesh.position.z = THREE.MathUtils.lerp(b.mesh.position.z, b.basePos.z, 0.25);
+            b.mat.emissiveIntensity = 0.35;
+          }
+        }
+
+        // Collect & spin shards
+        for (const s of worldData.shards) {
+          if (s.collected) {
+            s.respawnTimer -= dt;
+            if (s.respawnTimer <= 0) { s.collected = false; s.mesh.visible = true; }
+            continue;
+          }
+          s.mesh.rotation.y += dt * 2.1;
+          s.mesh.position.y = s.baseY + Math.sin(t * 2.8 + s.pos.x) * 0.14;
+          _v1.set(rig.position.x, rig.position.y + 1.0, rig.position.z);
+          if (s.mesh.position.distanceTo(_v1) < 1.35) {
+            s.collected = true; s.mesh.visible = false; s.respawnTimer = 28;
+            appState.shards += s.value;
+            audioEngine.playShard(s.value);
+            particles.burst(s.pos, 10, s.colorHex, 2, 5.5, 0.48, 0.2, 0.9);
+            showToast(`+${s.value} RIFT SHARD${s.value > 1 ? 'S' : ''}`);
+          }
+        }
+
+        // Rift Tag Stalker AI
+        if (appState.tagMode && worldData.stalker) {
+          appState.tagTimer += dt;
+          const st = worldData.stalker;
+          st.ring.rotation.z += dt * 4.5;
+          _v1.copy(rig.position).add(_v2.set(0, 1.2, 0)).sub(st.pos);
+          const dist = _v1.length();
+          if (dist > 0.01) {
+            _v1.normalize();
+            const chaseSpd = Math.min(4.8 + appState.tagTimer * 0.06, 9.2);
+            st.vel.lerp(_v1.multiplyScalar(chaseSpd), dt * 2.4);
+            st.pos.addScaledVector(st.vel, dt);
+            st.mesh.position.copy(st.pos);
+            st.mesh.lookAt(rig.position.x, rig.position.y + 1.2, rig.position.z);
+          }
+          if (dist < 1.35 && !appState.tagInfected) {
+            appState.tagInfected = true;
+            audioEngine.playTagAlert();
+            appState.flashColor = '#ff2244'; appState.flashAlpha = 0.65;
+            showToast('TAGGED! ENTER ANY PORTAL TO PURIFY');
+          }
+        }
+      },
+
+      hitExcavateNode(node, impactSpeed, hitPos) {
+        const mult = appState.slamCharged ? 1.85 : 1.0;
+        const dmg = clamp(18 + (impactSpeed - 1.8) * 16, 14, 72) * mult;
+        node.hp = Math.max(0, node.hp - dmg);
+        node.shake = 0.16;
+        const pct = node.hp / node.maxHp;
+        const newStage = pct <= 0 ? 3 : pct <= 0.25 ? 2 : pct <= 0.60 ? 1 : 0;
+
+        if (newStage === 3) {
+          node.stage = 3;
+          node.mesh.visible = false;
+          node.collider.enabled = false;
+          node.respawnTimer = 24;
+          appState.shards += node.shardDrop;
+          particles.burst(hitPos, 16, 0xff6a00, 2.2, 7.5, 0.68, 1.0, 1.25);
+          audioEngine.playDigBreak();
+          audioEngine.triggerHaptics(0, 0.95, 115);
+          audioEngine.triggerHaptics(1, 0.95, 115);
+          showToast(`EXCAVATED ${node.layerName}! +${node.shardDrop} SHARDS`);
+        } else {
+          node.stage = newStage;
+          node.mat.emissiveIntensity = newStage === 2 ? 1.8 : newStage === 1 ? 0.95 : 0.45;
+          particles.burst(hitPos, 6, 0xff6a00, 1.2, 4.0, 0.35, 0.8, 0.75);
+          audioEngine.playDigCrack(newStage);
+          audioEngine.triggerHaptics(0, 0.55, 42);
+        }
+      },
+
+      fixedUpdate(dt, elapsedSec) {
+        if (appState.phase !== 'ACTIVE') return;
+        const worldDef = WORLD_DEFS.find((w) => w.id === appState.worldId) || WORLD_DEFS[0];
+
+        if (appState.portalCooldown > 0) appState.portalCooldown -= dt;
+        this.updateDynamicWorldObjects(elapsedSec, dt);
+
+        // Update VR or desktop hands
+        const inXR = renderer.xr.isPresenting;
+        if (inXR) {
+          // Thumbstick snap turn (right controller)
+          this._processVRSnapTurn();
+          camera.getWorldPosition(_v1);
+          const floorLocal = _v1.y - rig.position.y;
+          this.crouchFactor = clamp((floorLocal - 0.85) / 0.8, 0.0, 1.0);
+        } else {
+          camera.rotation.order = 'YXZ';
+          camera.rotation.y = 0;
+          camera.rotation.x = desktopPitch;
+          rig.rotation.y = desktopYaw;
+          this.crouchFactor = keys['ControlLeft'] ? 0.45 : 1.0;
+          camera.position.set(0, EYE_HEIGHT_STAND * (0.62 + this.crouchFactor * 0.38), 0);
+
+          // Desktop keyboard rig movement
+          _fwd.set(0, 0, -1).applyAxisAngle(_up, rig.rotation.y);
+          _right.set(1, 0, 0).applyAxisAngle(_up, rig.rotation.y);
+          let moveX = 0, moveZ = 0;
+          if (keys['KeyW']) moveZ += 1;
+          if (keys['KeyS']) moveZ -= 1;
+          if (keys['KeyD']) moveX += 1;
+          if (keys['KeyA']) moveX -= 1;
+          const moveSpeed = appState.worldId === 'zerog_arena' ? 14.0 : 19.0;
+          if (moveX !== 0 || moveZ !== 0) {
+            _v2.copy(_fwd).multiplyScalar(moveZ).addScaledVector(_right, moveX).normalize();
+            this.vel.x = THREE.MathUtils.lerp(this.vel.x, _v2.x * moveSpeed * 0.38, dt * 8.5);
+            this.vel.z = THREE.MathUtils.lerp(this.vel.z, _v2.z * moveSpeed * 0.38, dt * 8.5);
+          } else if (this.grounded) {
+            this.vel.x *= Math.pow(0.08, dt);
+            this.vel.z *= Math.pow(0.08, dt);
+          }
+          appState.slamCharged = !!(keys['ShiftLeft'] || keys['ShiftRight']);
+        }
+
+        // Apply gravity + updraft geysers
+        const grav = BASE_GRAVITY * worldDef.gravityScale;
+        this.vel.y += grav * dt;
+
+        const bodyPos = _v1.copy(rig.position);
+        bodyPos.y += 0.9;
+        for (const u of worldData.updrafts) {
+          if (bodyPos.x >= u.min.x && bodyPos.x <= u.max.x && bodyPos.y >= u.min.y && bodyPos.y <= u.max.y && bodyPos.z >= u.min.z && bodyPos.z <= u.max.z) {
+            this.vel.y += u.force * dt;
+            if (Math.random() < 0.25) particles.burst(_v2.set(bodyPos.x + (Math.random() - 0.5) * 1.6, u.min.y + 0.4, bodyPos.z + (Math.random() - 0.5) * 1.6), 1, 0x00f59b, 0.2, 1.0, 0.4, -1.5, 0.6);
+          }
+        }
+
+        // Update both hands (contact, anchor, release, buttons, excavation)
+        this._stepHands(dt, elapsedSec, inXR);
+
+        // Clamp max speed & integrate rig with anti-tunnel sub-step
+        const spd = this.vel.length();
+        if (spd > MAX_SPEED) this.vel.multiplyScalar(MAX_SPEED / spd);
+        const stepCount = spd * dt > 0.24 ? 2 : 1;
+        const subDt = dt / stepCount;
+        this.grounded = false;
+        for (let s = 0; s < stepCount; s++) {
+          rig.position.addScaledVector(this.vel, subDt);
+          this._solveDepenetration(elapsedSec);
+        }
+
+        // Update Abyssal Pits stratum label dynamically
+        if (appState.worldId === 'abyssal_pits') {
+          const y = rig.position.y;
+          appState.currentLayer = y > -4 ? 'UPPER RIM' : y > -14 ? 'FRACTURE' : y > -26 ? 'CRYSTAL' : y > -38 ? 'MAGMA' : 'VOID CORE';
+        }
+
+        // Safe checkpoint rescue check
+        if (rig.position.y < worldDef.rescueY) {
+          rescuePlayer();
+        }
+
+        // Portal traversal check
+        this._checkPortals();
+
+        // Sync Gorilla Avatar + Mirror Double
+        const headLocal = _v1.copy(camera.position);
+        const leftLocal = this.hands[0].localPos;
+        const rightLocal = this.hands[1].localPos;
+        playerAvatar.updatePose(headLocal, camera.quaternion, leftLocal, rightLocal, this.crouchFactor, true);
+
+        if (worldData.mirrorWall) {
+          mirrorAvatar.root.visible = true;
+          const mz = worldData.mirrorWall.z;
+          const camW = _v2; camera.getWorldPosition(camW);
+          const lW = _v3.copy(this.hands[0].worldPos);
+          const rW = _v4.copy(this.hands[1].worldPos);
+          const mirrorHead = _v5.set(camW.x, camW.y, 2 * mz - camW.z);
+          const mirrorL = _v6.set(lW.x, lW.y, 2 * mz - lW.z);
+          const mirrorR = new THREE.Vector3(rW.x, rW.y, 2 * mz - rW.z);
+          camera.getWorldQuaternion(_q1);
+          _e1.setFromQuaternion(_q1, 'YXZ');
+          _q2.setFromEuler(new THREE.Euler(_e1.x, Math.PI - _e1.y, -_e1.z, 'YXZ'));
+          mirrorAvatar.updatePose(mirrorHead, _q2, mirrorR, mirrorL, this.crouchFactor, false);
+        } else {
+          mirrorAvatar.root.visible = false;
+        }
+
+        // Airflow whoosh & speed vignette
+        audioEngine.setSpeedAudio(spd);
+        const vigEl = document.getElementById('vignette');
+        if (appState.vignetteEnabled) {
+          const vAlpha = clamp((spd - 9.0) / 10.5, 0, 0.65);
+          vigEl.style.opacity = vAlpha.toFixed(2);
+        } else {
+          vigEl.style.opacity = '0';
+        }
+      },
+
+      _processVRSnapTurn() {
+        const session = renderer.xr.getSession();
+        if (!session) return;
+        for (const src of session.inputSources) {
+          if (src.handedness !== 'right' || !src.gamepad) continue;
+          const axisX = src.gamepad.axes[2] ?? src.gamepad.axes[0] ?? 0;
+          if (axisX > 0.72 && !this.snapLatchR) {
+            this.snapLatchR = true;
+            rig.rotation.y -= THREE.MathUtils.degToRad(appState.snapTurnDeg);
+          } else if (axisX < -0.72 && !this.snapLatchL) {
+            this.snapLatchL = true;
+            rig.rotation.y += THREE.MathUtils.degToRad(appState.snapTurnDeg);
+          } else if (Math.abs(axisX) < 0.3) {
+            this.snapLatchL = false; this.snapLatchR = false;
+          }
+        }
+      },
+
+      _stepHands(dt, now, inXR) {
+        const ctrls = [vrController0, vrController1];
+        const desktopActive = [leftHeld || keys['KeyQ'], rightHeld || keys['KeyE']];
+        const desktopStarts = [desktopActive[0] && !prevLHeld, desktopActive[1] && !prevRHeld];
+        prevLHeld = desktopActive[0]; prevRHeld = desktopActive[1];
+
+        leftReach = THREE.MathUtils.lerp(leftReach, desktopActive[0] ? 1.0 : 0.0, dt * 18);
+        rightReach = THREE.MathUtils.lerp(rightReach, desktopActive[1] ? 1.0 : 0.0, dt * 18);
+        const reaches = [leftReach, rightReach];
+
+        let hoveringBtn = false;
+
+        for (let i = 0; i < 2; i++) {
+          const hand = this.hands[i];
+          if (inXR) {
+            hand.localPos.copy(ctrls[i].position);
+            ctrls[i].getWorldPosition(hand.worldPos);
+          } else {
+            // Virtual desktop hand extends along camera look vector
+            const side = i === 0 ? -0.34 : 0.34;
+            const forwardReach = 0.56 + reaches[i] * 0.92;
+            _v2.set(side, -0.24 + reaches[i] * 0.08, -forwardReach).applyQuaternion(camera.quaternion);
+            hand.localPos.copy(camera.position).add(_v2);
+            hand.worldPos.copy(hand.localPos).applyMatrix4(rig.matrixWorld);
+          }
+
+          if (!hand.initialized) {
+            hand.prevWorldPos.copy(hand.worldPos);
+            hand.initialized = true;
+          }
+          hand.worldVel.copy(hand.worldPos).sub(hand.prevWorldPos).divideScalar(dt);
+          hand.prevWorldPos.copy(hand.worldPos);
+          this.pushHandVel(hand, hand.worldVel);
+
+          // Update visible marker & wrist ribbon
+          handMarkers[i].position.copy(hand.worldPos);
+          handMarkers[i].visible = appState.handGlowEnabled && appState.phase === 'ACTIVE';
+          updateWristTrail(i, hand.worldPos);
+
+          // Check 3D Slap-Buttons in Lobby
+          for (const btn of worldData.slapButtons) {
+            btn.mesh.getWorldPosition(_v3);
+            const d = hand.worldPos.distanceTo(_v3);
+            if (d < 0.62) {
+              hoveringBtn = true;
+              if (now - hand.lastBtnTime > 0.38 && (inXR ? d < 0.48 : desktopStarts[i])) {
+                hand.lastBtnTime = now;
+                btn.pressedTimer = 0.2;
+                audioEngine.playButton();
+                audioEngine.triggerHaptics(i, 0.5, 30);
+                btn.action();
+              }
+            }
+          }
+
+          // Desktop click-to-slap distant button via camera ray fallback
+          if (!inXR && desktopStarts[i]) {
+            this._checkDesktopButtonRay();
+          }
+
+          // Hand-collider contact test
+          let hitCol = null;
+          let bestPen = -999;
+          let bestClosest = _v4;
+          let bestNormal = _v5;
+          const tmpC = _v2;
+          const tmpN = _v3;
+
+          for (const col of worldData.colliders) {
+            if (!col.enabled) continue;
+            const d = col.type === 'cylinder'
+              ? this.closestPointOnCylinder(hand.worldPos, col, tmpC, tmpN)
+              : this.closestPointOnBox(hand.worldPos, col, tmpC, tmpN);
+            const pen = HAND_CONTACT_RADIUS - d;
+            if (pen > 0 && pen > bestPen) {
+              bestPen = pen;
+              hitCol = col;
+              bestClosest.copy(tmpC);
+              bestNormal.copy(tmpN);
+            }
+          }
+
+          if (hitCol) {
+            const impact = Math.max(hand.worldVel.length(), this.vel.length() * 0.65);
+
+            // Handle Excavation Hit
+            if (hitCol.excavateNode && (impact >= DIG_SPEED_THRESHOLD || appState.slamCharged || desktopStarts[i])) {
+              this.hitExcavateNode(hitCol.excavateNode, Math.max(impact, desktopStarts[i] ? 3.8 : impact), bestClosest);
+              if (!hitCol.enabled) { hand.anchored = false; continue; }
+            }
+
+            // Handle Crumbling Bridge trigger
+            if (hitCol.crumble && hitCol.crumbleTimer <= 0) {
+              hitCol.crumbleTimer = 1.65;
+            }
+
+            // Handle Energy Pad (no stick anchor + cooldown guard)
+            if (hitCol.type === 'pad') {
+              if (now - hand.lastPadTime > PAD_COOLDOWN) {
+                hand.lastPadTime = now;
+                this.vel.copy(hitCol.launchDir).multiplyScalar(hitCol.launchSpeed);
+                audioEngine.playPadLaunch();
+                audioEngine.triggerHaptics(i, 1.0, 120);
+                particles.burst(bestClosest, 12, 0xff2244, 2.5, 7.5, 0.55, 0.4, 1.0);
+                appState.flashColor = '#ff6a00'; appState.flashAlpha = 0.28;
+              }
+              hand.anchored = false;
+              continue;
+            }
+
+            // Handle Magma Crust bounce impulse
+            if (hitCol.surface.id === 'MAGMA_CRUST') {
+              if (now - hand.lastPadTime > 0.22) {
+                hand.lastPadTime = now;
+                this.vel.addScaledVector(bestNormal, hitCol.surface.bounceImpulse);
+                this.vel.y += 3.2;
+                audioEngine.playSlap('MAGMA_CRUST', 8);
+                audioEngine.triggerHaptics(i, 0.88, 95);
+                particles.burst(bestClosest, 10, 0xff6a00, 2, 6.5, 0.45, 0.9, 0.9);
+                appState.flashColor = '#ff6a00'; appState.flashAlpha = 0.25;
+              }
+              hand.anchored = false;
+              continue;
+            }
+
+            // Acquire anchor on Obsidian / Ice Slime
+            if (!hand.anchored) {
+              hand.anchored = true;
+              hand.anchorWorldPos.copy(bestClosest);
+              hand.anchorNormal.copy(bestNormal);
+              hand.anchorMat = hitCol.surface;
+              hand.anchorCol = hitCol;
+              audioEngine.playSlap(hitCol.surface.id, impact);
+              audioEngine.triggerHaptics(i, clamp(impact / 9.0, 0.14, 0.85), 35);
+              particles.burst(bestClosest, 5, hitCol.surface.slapColor, 1.0, 3.2, 0.28, 0.6, 0.65);
+
+              // Desktop directional push feedback when tapping Q/E or LMB/RMB near surface
+              if (!inXR && desktopStarts[i]) {
+                _v6.copy(bestNormal).multiplyScalar(6.5 * hitCol.surface.boostScale);
+                this.vel.add(_v6);
+                if (bestNormal.y > 0.4) this.vel.y = Math.max(this.vel.y, 7.6);
+              }
+            } else {
+              // Constraint: oppose hand push & project sliding along tangents
+              const dRig = _v6.copy(hand.anchorWorldPos).sub(hand.worldPos);
+              const dN = dRig.dot(hand.anchorNormal);
+              const nVec = _v2.copy(hand.anchorNormal).multiplyScalar(dN);
+              const tVec = _v3.copy(dRig).sub(nVec).multiplyScalar(clamp(hand.anchorMat.grip, 0.08, 1.0));
+              const corr = nVec.add(tVec);
+              rig.position.addScaledVector(corr, 0.65);
+              this.vel.lerp(corr.multiplyScalar(1 / dt), 0.18);
+            }
+          } else if (hand.anchored) {
+            // Release: apply 5-sample windowed velocity average launch
+            const avgV = this.avgHandVel(hand, _v6);
+            const push = -avgV.dot(hand.anchorNormal);
+            if (push > 0.45) {
+              const scale = JUMP_MULTIPLIER * hand.anchorMat.boostScale;
+              this.vel.x = THREE.MathUtils.lerp(this.vel.x, -avgV.x * scale, 0.72);
+              this.vel.y = THREE.MathUtils.lerp(this.vel.y, -avgV.y * scale, 0.72);
+              this.vel.z = THREE.MathUtils.lerp(this.vel.z, -avgV.z * scale, 0.72);
+            }
+            hand.anchored = false;
+            hand.anchorCol = null;
+          }
+
+          // HUD hand status dots
+          const dotEl = document.getElementById(i === 0 ? 'dot-left' : 'dot-right');
+          dotEl.className = 'hand-dot' + (hand.anchored ? ' anchored' : desktopActive[i] ? ' pushing' : '');
+        }
+
+        document.getElementById('crosshair').classList.toggle('button-hover', hoveringBtn);
+      },
+
+      _checkDesktopButtonRay() {
+        const camPos = _v1; camera.getWorldPosition(camPos);
+        const camDir = _v2.set(0, 0, -1).applyQuaternion(camera.getWorldQuaternion(_q1)).normalize();
+        for (const btn of worldData.slapButtons) {
+          btn.mesh.getWorldPosition(_v3);
+          const toBtn = _v4.copy(_v3).sub(camPos);
+          const dist = toBtn.length();
+          if (dist > 4.2) continue;
+          const dot = toBtn.normalize().dot(camDir);
+          if (dot > 0.965) {
+            btn.pressedTimer = 0.2;
+            audioEngine.playButton();
+            btn.action();
+            return;
+          }
+        }
+      },
+
+      _solveDepenetration(now) {
+        const footY = rig.position.y + PLAYER_RADIUS;
+        const bodyCenter = _v1;
+        const tmpC = _v2;
+        const tmpN = _v3;
+
+        for (let iter = 0; iter < 3; iter++) {
+          bodyCenter.set(rig.position.x, footY + 0.35, rig.position.z);
+          for (const col of worldData.colliders) {
+            if (!col.enabled) continue;
+            // Test both lower body sphere & upper head/torso sphere
+            for (const hOff of [-0.35, 0.65]) {
+              const testPt = _v4.set(bodyCenter.x, bodyCenter.y + hOff, bodyCenter.z);
+              const d = col.type === 'cylinder'
+                ? this.closestPointOnCylinder(testPt, col, tmpC, tmpN)
+                : this.closestPointOnBox(testPt, col, tmpC, tmpN);
+              if (d < PLAYER_RADIUS) {
+                const push = PLAYER_RADIUS - d;
+                rig.position.addScaledVector(tmpN, push);
+                bodyCenter.addScaledVector(tmpN, push);
+                const vn = this.vel.dot(tmpN);
+                if (vn < 0) {
+                  this.vel.addScaledVector(tmpN, -vn * (1 + col.surface.restitution * 0.35));
+                }
+                if (tmpN.y > 0.55) {
+                  this.grounded = true;
+                  if (col.surface.id === 'OBSIDIAN_ROCK' && !col.moving && !col.crumble) {
+                    this.lastSafeCheckpoint.copy(rig.position);
+                  }
+                  if (col.crumble && col.crumbleTimer <= 0) {
+                    col.crumbleTimer = 1.65;
+                  }
+                  if (col.type === 'pad' && now - this.hands[0].lastPadTime > PAD_COOLDOWN) {
+                    this.hands[0].lastPadTime = now;
+                    this.vel.copy(col.launchDir).multiplyScalar(col.launchSpeed);
+                    audioEngine.playPadLaunch();
+                    particles.burst(tmpC, 14, 0xff2244, 2.5, 7.5, 0.55, 0.4, 1.1);
+                    appState.flashColor = '#ff6a00'; appState.flashAlpha = 0.28;
+                  } else if (col.surface.id === 'MAGMA_CRUST' && now - this.hands[0].lastPadTime > 0.25) {
+                    this.hands[0].lastPadTime = now;
+                    this.vel.y = Math.max(this.vel.y, col.surface.bounceImpulse);
+                    audioEngine.playSlap('MAGMA_CRUST', 9);
+                    particles.burst(tmpC, 12, 0xff6a00, 2, 6.5, 0.48, 0.9, 1.0);
+                    appState.flashColor = '#ff6a00'; appState.flashAlpha = 0.24;
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+
+      _checkPortals() {
+        if (appState.portalCooldown > 0) return;
+        const playerCenter = _v1.copy(rig.position).add(_v2.set(0, 1.0, 0));
+        for (const p of worldData.portals) {
+          const rel = _v3.copy(playerCenter).sub(p.pos);
+          const invQ = _q1.copy(p.quat).invert();
+          rel.applyQuaternion(invQ);
+          if (Math.abs(rel.z) < 0.78 && Math.abs(rel.x) < p.width * 0.55 && Math.abs(rel.y) < p.height * 0.55) {
+            // Transform momentum & clear infection on portal transit
+            audioEngine.playPortalWarp();
+            audioEngine.triggerHaptics(0, 0.85, 90);
+            audioEngine.triggerHaptics(1, 0.85, 90);
+            particles.burst(p.pos, 18, p.colorA, 2.5, 7.0, 0.5, 0.1, 1.0);
+            appState.flashColor = `#${p.colorA.toString(16).padStart(6, '0')}`;
+            appState.flashAlpha = 0.48;
+            if (appState.tagInfected) {
+              appState.tagInfected = false;
+              showToast('PURIFIED VIA RIFT PORTAL!');
+            }
+
+            if (p.targetWorldId && p.targetWorldId !== appState.worldId) {
+              loadWorld(p.targetWorldId, p.targetPortalId, this.vel.clone(), 0);
+              return;
+            }
+            const dest = worldData.portals.find((d) => d.id === p.targetPortalId);
+            if (!dest) return;
+            // Exact momentum basis transfer: qDelta = qExit * qFlipY * qEntry^-1
+            const qDelta = _q2.copy(dest.quat).multiply(_qFlipY).multiply(invQ);
+            const relOut = _v3.copy(playerCenter).sub(p.pos).applyQuaternion(qDelta);
+            rig.position.copy(dest.pos).add(relOut).addScaledVector(dest.normal, 1.15);
+            rig.position.y -= 1.0;
+
+            this.vel.applyQuaternion(qDelta);
+            const vn = this.vel.dot(dest.normal);
+            if (vn < 5.8) this.vel.addScaledVector(dest.normal, 5.8 - vn);
+
+            _e1.setFromQuaternion(qDelta, 'YXZ');
+            rig.rotation.y += _e1.y;
+            desktopYaw += _e1.y;
+            appState.portalCooldown = PORTAL_COOLDOWN;
+            particles.burst(dest.pos, 18, dest.colorB, 2.5, 7.0, 0.5, 0.1, 1.0);
+            return;
+          }
+        }
+      }
+    };
+
+    // =========================================================================
+    // 13. GODOT-READY GLB EXPORT PIPELINE (NORMALIZES SHADER MATERIALS)
+    // =========================================================================
+    const exporter = new GLTFExporter();
+
+    function cloneForGodotGLB(sourceObj) {
+      const clone = sourceObj.clone(true);
+      clone.traverse((child) => {
+        if (!child.isMesh || !child.material) return;
+        const m = child.material;
+        if (m.isShaderMaterial) {
+          const hex = m.uniforms?.uColor?.value || m.uniforms?.uColorA?.value || new THREE.Color(0x00f59b);
+          child.material = new THREE.MeshStandardMaterial({
+            color: hex.clone(),
+            emissive: hex.clone(),
+            emissiveIntensity: 0.9,
+            roughness: 0.3,
+            metalness: 0.4,
+            transparent: !!m.transparent,
+            opacity: m.transparent ? 0.65 : 1.0
+          });
+        }
+      });
+      return clone;
+    }
+
+    function exportGLB(kind) {
+      let target = activeWorldGroup;
+      let filename = 'gilla_rift_world.glb';
+      if (kind === 'avatar') {
+        target = playerAvatar.root;
+        filename = 'gilla_gorilla_avatar.glb';
+      } else if (kind === 'lobby') {
+        target = savedLobbyGroup || buildObsidianCore();
+        filename = 'gilla_rift_lobby.glb';
+      }
+      if (!target) { showToast('EXPORT ERROR: NO TARGET'); return; }
+      showToast(`EXPORTING ${filename}...`);
+      const exportReady = cloneForGodotGLB(target);
+      exporter.parse(
+        exportReady,
+        (result) => {
+          const blob = new Blob([result], { type: 'model/gltf-binary' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+          showToast(`DOWNLOADED ${filename}`);
+          audioEngine.playShard(3);
+        },
+        (err) => {
+          console.error('GLB Export Error:', err);
+          showToast(`EXPORT FAILED: ${err.message || err}`);
+        },
+        { binary: true }
+      );
+    }
+
+    // =========================================================================
+    // 14. ACTIONS, UI BINDING & CUSTOMIZATION SYNC
+    // =========================================================================
+    let toastTimeout = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast-bar');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function rescuePlayer() {
+      const def = WORLD_DEFS.find((w) => w.id === appState.worldId) || WORLD_DEFS[0];
+      rig.position.copy(physics.lastSafeCheckpoint || def.spawn);
+      rig.position.y += 0.35;
+      physics.vel.set(0, 0, 0);
+      physics.resetAnchors();
+      audioEngine.playPortalWarp();
+      particles.burst(rig.position, 14, 0x00f59b, 1.5, 5.0, 0.45, 0.2, 0.9);
+      showToast('RESCUE TETHER ENGAGED');
+    }
+
+    function toggleTagMode() {
+      appState.tagMode = !appState.tagMode;
+      appState.tagInfected = false;
+      appState.tagTimer = 0;
+      if (appState.tagMode) {
+        if (!worldData.stalker) spawnStalker();
+        audioEngine.playTagAlert();
+        showToast('RIFT TAG ACTIVE — EVADE STALKER');
+      } else if (worldData.stalker) {
+        activeWorldGroup.remove(worldData.stalker.mesh);
+        worldData.stalker = null;
+        showToast('FREE RIFT MODE');
+      }
+      document.getElementById('tag-banner').classList.toggle('visible', appState.tagMode);
+      syncHUD();
+    }
+
+    function applyCosmetics() {
+      playerAvatar.applySkin(appState.skinId, appState.primaryOverride, appState.accentOverride);
+      playerAvatar.applyVisor(appState.visorId);
+      playerAvatar.applyHeadgear(appState.headgearId);
+      mirrorAvatar.applySkin(appState.skinId, appState.primaryOverride, appState.accentOverride);
+      mirrorAvatar.applyVisor(appState.visorId);
+      mirrorAvatar.applyHeadgear(appState.headgearId);
+      buildDrawerUI();
+    }
+
+    function cycleOption(kind) {
+      if (kind === 'skin') {
+        const ids = Object.keys(SKINS_DB);
+        appState.skinId = ids[(ids.indexOf(appState.skinId) + 1) % ids.length];
+        appState.primaryOverride = null; appState.accentOverride = null;
+        applyCosmetics();
+        showToast(`SKIN: ${SKINS_DB[appState.skinId].name.toUpperCase()}`);
+      } else if (kind === 'visor') {
+        appState.visorId = VISOR_OPTS[(VISOR_OPTS.findIndex((v) => v.id === appState.visorId) + 1) % VISOR_OPTS.length].id;
+        applyCosmetics();
+      } else if (kind === 'headgear') {
+        appState.headgearId = HEADGEAR_OPTS[(HEADGEAR_OPTS.findIndex((v) => v.id === appState.headgearId) + 1) % HEADGEAR_OPTS.length].id;
+        applyCosmetics();
+      } else if (kind === 'snap') {
+        const angles = [30, 45, 60];
+        appState.snapTurnDeg = angles[(angles.indexOf(appState.snapTurnDeg) + 1) % angles.length];
+        buildDrawerUI();
+        showToast(`SNAP TURN: ${appState.snapTurnDeg}°`);
+      }
+    }
+
+    function applyQualityPreset(key) {
+      appState.qualityPreset = key;
+      const p = QUALITY_PRESETS[key];
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, p.maxDPR));
+      renderer.shadowMap.enabled = p.shadows;
+      buildDrawerUI();
+      showToast(`QUALITY: ${key}`);
+    }
+
+    function buildDrawerUI() {
+      const worldsEl = document.getElementById('ui-worlds');
+      worldsEl.innerHTML = WORLD_DEFS.map((w, i) =>
+        `<button class="chip-btn ${appState.worldId === w.id ? 'selected' : ''}" data-world="${w.id}">${i + 1}. ${w.name}</button>`
+      ).join('');
+      worldsEl.querySelectorAll('button').forEach((b) => {
+        b.onclick = () => { audioEngine.unlock(); audioEngine.playButton(); loadWorld(b.dataset.world); };
+      });
+
+      const skinsEl = document.getElementById('ui-skins');
+      skinsEl.innerHTML = Object.values(SKINS_DB).map((s) =>
+        `<button class="chip-btn ${appState.skinId === s.id ? 'selected' : ''}" data-skin="${s.id}">${s.name}</button>`
+      ).join('');
+      skinsEl.querySelectorAll('button').forEach((b) => {
+        b.onclick = () => {
+          appState.skinId = b.dataset.skin;
+          appState.primaryOverride = null;
+          appState.accentOverride = null;
+          document.getElementById('color-primary').value = SKINS_DB[appState.skinId].primary;
+          document.getElementById('color-accent').value = SKINS_DB[appState.skinId].accent;
+          audioEngine.playButton();
+          applyCosmetics();
+        };
+      });
+
+      const visorsEl = document.getElementById('ui-visors');
+      visorsEl.innerHTML = VISOR_OPTS.map((v) =>
+        `<button class="chip-btn ${appState.visorId === v.id ? 'selected' : ''}" data-visor="${v.id}">${v.name}</button>`
+      ).join('');
+      visorsEl.querySelectorAll('button').forEach((b) => {
+        b.onclick = () => { appState.visorId = b.dataset.visor; audioEngine.playButton(); applyCosmetics(); };
+      });
+
+      const hgEl = document.getElementById('ui-headgear');
+      hgEl.innerHTML = HEADGEAR_OPTS.map((h) =>
+        `<button class="chip-btn ${appState.headgearId === h.id ? 'selected' : ''}" data-hg="${h.id}">${h.name}</button>`
+      ).join('');
+      hgEl.querySelectorAll('button').forEach((b) => {
+        b.onclick = () => { appState.headgearId = b.dataset.hg; audioEngine.playButton(); applyCosmetics(); };
+      });
+
+      const trEl = document.getElementById('ui-trails');
+      trEl.innerHTML = TRAIL_OPTS.map((t) =>
+        `<button class="chip-btn ${appState.trailId === t.id ? 'selected' : ''}" data-tr="${t.id}">${t.name}</button>`
+      ).join('');
+      trEl.querySelectorAll('button').forEach((b) => {
+        b.onclick = () => { appState.trailId = b.dataset.tr; audioEngine.playButton(); buildDrawerUI(); };
+      });
+
+      const snapEl = document.getElementById('ui-snap');
+      snapEl.innerHTML = [30, 45, 60].map((deg) =>
+        `<button class="chip-btn ${appState.snapTurnDeg === deg ? 'selected' : ''}" data-snap="${deg}">${deg}°</button>`
+      ).join('');
+      snapEl.querySelectorAll('button').forEach((b) => {
+        b.onclick = () => { appState.snapTurnDeg = Number(b.dataset.snap); buildDrawerUI(); };
+      });
+
+      const qEl = document.getElementById('ui-quality');
+      qEl.innerHTML = ['LOW', 'MED', 'HIGH'].map((q) =>
+        `<button class="chip-btn ${appState.qualityPreset === q ? 'selected' : ''}" data-q="${q}">${q}</button>`
+      ).join('');
+      qEl.querySelectorAll('button').forEach((b) => {
+        b.onclick = () => applyQualityPreset(b.dataset.q);
+      });
+    }
+
+    function syncHUD() {
+      const def = WORLD_DEFS.find((w) => w.id === appState.worldId) || WORLD_DEFS[0];
+      document.getElementById('hud-world').textContent = appState.phase === 'LOADING' ? 'LOADING' : def.short;
+      document.getElementById('hud-shards').textContent = appState.shards;
+      document.getElementById('hud-layer').textContent = appState.currentLayer;
+      const modeEl = document.getElementById('hud-mode');
+      modeEl.textContent = appState.tagInfected ? 'INFECTED' : appState.tagMode ? 'TAG' : 'FREE';
+      modeEl.className = 'stat-val ' + (appState.tagInfected ? 'red' : appState.tagMode ? 'orange' : 'emerald');
+    }
+
+    // Wire UI buttons & keyboard listeners
+    document.getElementById('color-primary').oninput = (e) => { appState.primaryOverride = e.target.value; applyCosmetics(); };
+    document.getElementById('color-accent').oninput = (e) => { appState.accentOverride = e.target.value; applyCosmetics(); };
+    document.getElementById('tog-vignette').onclick = (e) => {
+      appState.vignetteEnabled = !appState.vignetteEnabled;
+      e.target.textContent = appState.vignetteEnabled ? 'ON' : 'OFF';
+      e.target.classList.toggle('selected', appState.vignetteEnabled);
+    };
+    document.getElementById('tog-glow').onclick = (e) => {
+      appState.handGlowEnabled = !appState.handGlowEnabled;
+      e.target.textContent = appState.handGlowEnabled ? 'ON' : 'OFF';
+      e.target.classList.toggle('selected', appState.handGlowEnabled);
+      applyCosmetics();
+    };
+    document.getElementById('exp-world').onclick = () => exportGLB('world');
+    document.getElementById('exp-lobby').onclick = () => exportGLB('lobby');
+    document.getElementById('exp-avatar').onclick = () => exportGLB('avatar');
+
+    document.getElementById('btn-drawer').onclick = () => {
+      appState.drawerOpen = !appState.drawerOpen;
+      document.getElementById('drawer').classList.toggle('open', appState.drawerOpen);
+    };
+    document.getElementById('btn-rescue').onclick = () => { audioEngine.unlock(); rescuePlayer(); };
+    document.getElementById('btn-tag').onclick = () => { audioEngine.unlock(); toggleTagMode(); };
+    document.getElementById('btn-desktop').onclick = () => {
+      audioEngine.unlock();
+      if (canvas.requestPointerLock) canvas.requestPointerLock();
+    };
+
+    // WebXR immersive-vr button
+    const vrBtn = document.getElementById('btn-vr');
+    if ('xr' in navigator) {
+      navigator.xr.isSessionSupported('immersive-vr').then((ok) => {
+        if (!ok) { vrBtn.textContent = 'VR N/A'; vrBtn.disabled = true; }
+      }).catch(() => { vrBtn.textContent = 'VR N/A'; vrBtn.disabled = true; });
+    } else {
+      vrBtn.textContent = 'VR N/A'; vrBtn.disabled = true;
+    }
+    vrBtn.onclick = async () => {
+      audioEngine.unlock();
+      if (!navigator.xr) return;
+      try {
+        const session = await navigator.xr.requestSession('immersive-vr', {
+          optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking']
+        });
+        audioEngine.xrSession = session;
+        await renderer.xr.setSession(session);
+        vrBtn.textContent = 'In VR';
+        session.addEventListener('end', () => {
+          audioEngine.xrSession = null;
+          vrBtn.textContent = 'Enter VR';
+        });
+      } catch (e) {
+        showToast('VR SESSION FAILED');
+      }
+    };
+
+    // Pointer lock & mouse hands
+    document.addEventListener('pointerlockchange', () => {
+      appState.desktopLocked = (document.pointerLockElement === canvas);
+      document.getElementById('controls-hint').style.opacity = appState.desktopLocked ? '0.35' : '0.95';
+    });
+    canvas.addEventListener('click', () => {
+      audioEngine.unlock();
+      if (appState.phase === 'ACTIVE' && !appState.drawerOpen && !renderer.xr.isPresenting && document.pointerLockElement !== canvas) {
+        canvas.requestPointerLock?.();
+      }
+    });
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener('mousedown', (e) => {
+      if (document.pointerLockElement !== canvas) return;
+      if (e.button === 0) leftHeld = true;
+      if (e.button === 2) rightHeld = true;
+      document.getElementById('crosshair').classList.add('active');
+    });
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 0) leftHeld = false;
+      if (e.button === 2) rightHeld = false;
+      if (!leftHeld && !rightHeld) document.getElementById('crosshair').classList.remove('active');
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (document.pointerLockElement !== canvas) return;
+      desktopYaw -= e.movementX * 0.0024;
+      desktopPitch = clamp(desktopPitch - e.movementY * 0.0024, -1.42, 1.42);
+    });
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (e.code === 'Tab' || e.code === 'KeyM') {
+        e.preventDefault();
+        appState.drawerOpen = !appState.drawerOpen;
+        document.getElementById('drawer').classList.toggle('open', appState.drawerOpen);
+        if (appState.drawerOpen && document.pointerLockElement === canvas) document.exitPointerLock?.();
+      } else if (e.code === 'Space' && appState.phase === 'ACTIVE' && physics.grounded) {
+        physics.vel.y = appState.worldId === 'zerog_arena' ? 6.6 : 7.8;
+        audioEngine.playSlap('OBSIDIAN_ROCK', 5);
+      } else if (e.code === 'KeyR' && appState.phase === 'ACTIVE') {
+        rescuePlayer();
+      } else if (e.code.startsWith('Digit') && appState.phase === 'ACTIVE') {
+        const idx = Number(e.code.replace('Digit', '')) - 1;
+        if (WORLD_DEFS[idx]) loadWorld(WORLD_DEFS[idx].id);
+      }
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // 15. BOOT SEQUENCE (3D LOADING STAGE -> SEAMLESS FADE INTO HUB)
+    // =========================================================================
+    async function boot() {
+      buildLoadingStage();
+      rig.position.set(0, 0, 0);
+      camera.position.set(0, 1.6, 0);
+
+      const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+      setLoadingProgress(1, 5, 'STAGE 1/5: Shaders');
+      await wait(160);
+
+      assetManager.initProcedural();
+      setLoadingProgress(2, 5, 'STAGE 2/5: Colliders');
+      await wait(180);
+
+      audioEngine.init();
+      await assetManager.loadConfiguredExternals();
+      setLoadingProgress(3, 5, 'STAGE 3/5: Audio');
+      await wait(180);
+
+      buildDrawerUI();
+      setLoadingProgress(4, 5, 'STAGE 4/5: Portals');
+      await wait(180);
+
+      applyCosmetics();
+      setLoadingProgress(5, 5, 'STAGE 5/5: Rig Ready');
+      await wait(240);
+
+      loadingStage.fading = true;
+      loadWorld('obsidian_core');
+      appState.phase = 'ACTIVE';
+      syncHUD();
+    }
+
+    // =========================================================================
+    // 16. MAIN RENDER & FIXED-TIMESTEP LOOP
+    // =========================================================================
+    let lastTime = performance.now();
+    let fpsFrames = 0, fpsTimer = 0;
+
+    renderer.setAnimationLoop((now) => {
+      const rawDt = Math.min((now - lastTime) * 0.001, MAX_FRAME_DT);
+      lastTime = now;
+      const elapsedSec = now * 0.001;
+
+      // Update global GLSL shader clocks
+      for (const u of sharedShaderUniforms) {
+        if (u.uTime) u.uTime.value = elapsedSec;
+      }
+
+      if (appState.phase === 'LOADING' || loadingStage.fading) {
+        loadingStage.core.rotation.y += rawDt * 1.4;
+        loadingStage.core.rotation.x += rawDt * 0.7;
+        loadingStage.ring.rotation.y -= rawDt * 0.9;
+        loadingStage.ring.rotation.z += rawDt * 0.5;
+        if (loadingStage.fading) {
+          loadingStage.group.scale.multiplyScalar(0.92);
+          if (loadingStage.group.scale.x < 0.04) {
+            scene.remove(loadingStage.group);
+            loadingStage.fading = false;
+          }
+        }
+      }
+
+      // Fixed-timestep physics accumulator (1/90s)
+      physics.accumulator += rawDt;
+      let sub = 0;
+      while (physics.accumulator >= FIXED_DT && sub < 4) {
+        physics.fixedUpdate(FIXED_DT, elapsedSec);
+        physics.accumulator -= FIXED_DT;
+        sub++;
+      }
+
+      particles.update(rawDt);
+
+      // Flash fade
+      const flashEl = document.getElementById('flash-overlay');
+      if (appState.flashAlpha > 0.005) {
+        appState.flashAlpha = Math.max(0, appState.flashAlpha - rawDt * 1.8);
+        flashEl.style.background = appState.flashColor;
+        flashEl.style.opacity = appState.flashAlpha.toFixed(2);
+      } else {
+        flashEl.style.opacity = '0';
+      }
+
+      // Telemetry FPS / Speed
+      fpsFrames++; fpsTimer += rawDt;
+      if (fpsTimer >= 0.35) {
+        document.getElementById('hud-fps').textContent = Math.round(fpsFrames / fpsTimer);
+        document.getElementById('hud-speed').textContent = physics.vel.length().toFixed(1);
+        document.getElementById('hud-shards').textContent = appState.shards;
+        document.getElementById('hud-layer').textContent = appState.currentLayer;
+        fpsFrames = 0; fpsTimer = 0;
+      }
+
+      renderer.render(scene, camera);
+    });
+
+    boot();
+  </script>
+</body>
+</html>
