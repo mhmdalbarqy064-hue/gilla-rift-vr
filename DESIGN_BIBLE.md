@@ -1,4 +1,4 @@
-# GILLA RIFT VR (Codename: Z-RIFT) — Master Architectural Design Bible
+# AMILLA VR (Codename: AMILLA) — Master Architectural Design Bible
 
 > **Document Class:** Production Single-Run Specification & Engineering Reference  
 > **Runtime Targets:** Meta Quest 3S (`immersive-vr`, WebXR, 72/90 Hz) + Desktop Fallback (Pointer-Lock, `WASD` + `Q`/`E` / Mouse Hands)  
@@ -11,7 +11,7 @@
 
 | Attribute | Specification |
 | --- | --- |
-| **Title** | GILLA RIFT VR (`Z-RIFT`) |
+| **Title** | AMILLA VR (`AMILLA`) |
 | **Genre** | VR Kinetic Locomotion / Vertical Excavation / Portal Tag |
 | **Fantasy** | Primal gorilla arm-driven agility fused with unstable subterranean rift engineering |
 | **Primary Verbs** | Slap, Vault, Grip-Slide, Excavate, Warp, Harvest, Evade, Customize, Export |
@@ -236,7 +236,7 @@ An enclosed octagonal obsidian vault (`24 m × 24 m × 14 m`):
   - **Stage Selector (5 Buttons):** Obsidian Core, Abyssal Pits, Cyber-Jungle Ruins, Zero-G Rift Arena, Lava Reactor Vault.
   - **Wardrobe Pedestal:** Cycles `SKINS_DB`, Visor, Crown/Horns, and Wrist Trail color.
   - **Comfort & Physics Pedestal:** Cycles Snap Turn (`30°`/`45°`/`60°`), Vignette (`ON`/`OFF`), Hand Glow (`ON`/`OFF`), Quality Preset (`LOW`/`MED`/`HIGH`).
-  - **Export GLB Pedestal:** Triggers `gilla_rift_world.glb`, `gilla_rift_lobby.glb`, and `gilla_gorilla_avatar.glb` downloads.
+  - **Export GLB Pedestal:** Triggers `amilla_world_*.glb`, `amilla_lobby_obsidian_core.glb`, and `amilla_gorilla_avatar.glb` downloads.
   - Each slap-button physically depresses on contact, changes LED bar color, plays tactile click audio, and fires a haptic tap.
 
 ---
@@ -320,9 +320,9 @@ All external assets live inside one declarative map (`EXTERNAL_ASSETS_CONFIG`). 
 ## 9. GLB Export Pipeline (Godot 4 OpenXR Ready)
 
 Three dedicated export actions powered by Three.js `GLTFExporter` (`binary: true`):
-1. **`gilla_rift_world.glb`** — Active world geometry, colliders, portals, shard markers, excavation nodes.
-2. **`gilla_rift_lobby.glb`** — Obsidian Core Sanctuary, practice pit, climbing pillars, mirror wall frame, slap-button pedestals.
-3. **`gilla_gorilla_avatar.glb`** — Complete articulated Gorilla Avatar rig with active `SKINS_DB` colors/textures and equipped accessories.
+1. **`amilla_world_*.glb`** — Active world geometry, colliders, portals, shard markers, excavation nodes.
+2. **`amilla_lobby_obsidian_core.glb`** — Obsidian Core Sanctuary, practice pit, climbing pillars, mirror wall frame, slap-button pedestals.
+3. **`amilla_gorilla_avatar.glb`** — Complete articulated Gorilla Avatar rig with active `SKINS_DB` colors/textures and equipped accessories.
 
 ### Material Normalization Guard
 Standard GLTF 2.0 does not serialize custom `THREE.ShaderMaterial` programs. Prior to calling `exporter.parse(...)`, the export helper clones the subtree and converts every `ShaderMaterial` (portal vortices, holo phantom skin, mirror glass) into a Godot-safe `THREE.MeshStandardMaterial` preserving dominant tint, emissive color, opacity, and metalness/roughness, while leaving the live runtime scene untouched.

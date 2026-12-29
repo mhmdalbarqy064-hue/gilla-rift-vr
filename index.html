@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>GILLA RIFT VR — Kinetic Subterranean Locomotion</title>
-  <meta name="description" content="GILLA RIFT VR (Codename Z-RIFT): WebXR gorilla locomotion with layered excavation pits, momentum-preserving portals, 5 worlds, articulated IK rig, skins, and Godot GLB export." />
+  <title>amilla — WebXR Gorilla Locomotion</title>
+  <meta name="description" content="amilla: WebXR gorilla locomotion with layered excavation pits, momentum-preserving portals, 5 worlds, and articulated legless IK rig." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
@@ -478,7 +478,7 @@
   </script>
 </head>
 <body>
-  <h1 id="sr-title">GILLA RIFT VR</h1>
+  <h1 id="sr-title">amilla VR</h1>
   <canvas id="viewport"></canvas>
   <div id="vignette"></div>
   <div id="flash-overlay"></div>
@@ -496,7 +496,7 @@
 
   <header id="hud-top">
     <div class="hud-pill">
-      <div class="brand-mark">GILLA RIFT <span>VR</span></div>
+      <div class="brand-mark">AMILLA <span>VR</span></div>
       <div class="stat-group"><span class="stat-label">World</span><span id="hud-world" class="stat-val emerald">LOADING</span></div>
       <div class="stat-group"><span class="stat-label">Shards</span><span id="hud-shards" class="stat-val orange">0</span></div>
       <div class="stat-group"><span class="stat-label">Speed</span><span id="hud-speed" class="stat-val">0.0</span></div>
@@ -528,7 +528,7 @@
     <button id="btn-drawer" class="btn" type="button">Controls</button>
   </nav>
 
-  <aside id="drawer" aria-label="GILLA RIFT Controls and Exporter">
+  <aside id="drawer" aria-label="amilla Controls">
     <div class="drawer-section">
       <div class="drawer-title">Worlds (1–5)</div>
       <div class="grid-2" id="ui-worlds"></div>
@@ -567,17 +567,10 @@
         <div class="grid-3" id="ui-quality"></div>
       </div>
     </div>
-    <div class="drawer-section">
-      <div class="drawer-title">Godot GLB Export Pipeline</div>
-      <button id="exp-world" class="btn primary" type="button">Export Active World (.glb)</button>
-      <button id="exp-lobby" class="btn orange" type="button">Export Lobby Hub (.glb)</button>
-      <button id="exp-avatar" class="btn" type="button">Export Gorilla Avatar (.glb)</button>
-    </div>
   </aside>
 
   <script type="module">
     import * as THREE from 'three';
-    import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
     // =========================================================================
@@ -2301,7 +2294,7 @@
       }
 
       const statusMat = new THREE.MeshBasicMaterial({
-        map: ProceduralTextures.makeLabelTexture('GILLA RIFT VR', 'INIT: Shaders', '#00f59b', 640, 180),
+        map: ProceduralTextures.makeLabelTexture('AMILLA VR', 'INIT: Shaders', '#00f59b', 640, 180),
         transparent: true
       });
       const statusPlane = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.9), statusMat);
@@ -2322,7 +2315,7 @@
         }
       });
       if (loadingStage.statusMat.map) loadingStage.statusMat.map.dispose();
-      loadingStage.statusMat.map = ProceduralTextures.makeLabelTexture('GILLA RIFT VR', stageLabel, frac < 0.7 ? '#00f59b' : '#ff6a00', 640, 180);
+      loadingStage.statusMat.map = ProceduralTextures.makeLabelTexture('AMILLA VR', stageLabel, frac < 0.7 ? '#00f59b' : '#ff6a00', 640, 180);
       loadingStage.statusMat.needsUpdate = true;
     }
 
@@ -2467,10 +2460,23 @@
       addSlapButton(pedSkin, new THREE.Vector3(0, 1.06, 0.08), 'NEXT VISOR', 'OPTICS', '#ff6a00', () => cycleOption('visor'));
       addSlapButton(pedSkin, new THREE.Vector3(0, 0.62, 0.08), 'HEADGEAR', 'CROWN/HORNS', '#ff2244', () => cycleOption('headgear'));
 
-      const pedUtil = buildPedestal(g, -9.2, 0.2, Math.PI / 2, 'COMFORT & GLB', '#ff2244');
+      const pedUtil = buildPedestal(g, -9.2, 0.2, Math.PI / 2, 'COMFORT & VIEW', '#ff2244');
       addSlapButton(pedUtil, new THREE.Vector3(0, 1.50, 0.08), 'SNAP TURN', '30 / 45 / 60', '#00f59b', () => cycleOption('snap'));
-      addSlapButton(pedUtil, new THREE.Vector3(0, 1.06, 0.08), 'EXPORT AVATAR', 'GODOT .GLB', '#ff6a00', () => exportGLB('avatar'));
-      addSlapButton(pedUtil, new THREE.Vector3(0, 0.62, 0.08), 'EXPORT LOBBY', 'GODOT .GLB', '#ff2244', () => exportGLB('lobby'));
+      addSlapButton(pedUtil, new THREE.Vector3(0, 1.06, 0.08), 'VIGNETTE', 'TOGGLE FX', '#ff6a00', () => {
+        appState.vignetteEnabled = !appState.vignetteEnabled;
+        const btn = document.getElementById('tog-vignette');
+        btn.textContent = appState.vignetteEnabled ? 'ON' : 'OFF';
+        btn.classList.toggle('selected', appState.vignetteEnabled);
+        showToast(`VIGNETTE: ${appState.vignetteEnabled ? 'ON' : 'OFF'}`);
+      });
+      addSlapButton(pedUtil, new THREE.Vector3(0, 0.62, 0.08), 'HAND GLOW', 'TOGGLE FX', '#ff2244', () => {
+        appState.handGlowEnabled = !appState.handGlowEnabled;
+        const btn = document.getElementById('tog-glow');
+        btn.textContent = appState.handGlowEnabled ? 'ON' : 'OFF';
+        btn.classList.toggle('selected', appState.handGlowEnabled);
+        applyCosmetics();
+        showToast(`HAND GLOW: ${appState.handGlowEnabled ? 'ON' : 'OFF'}`);
+      });
 
       return g;
     }
@@ -3524,67 +3530,7 @@
     };
 
     // =========================================================================
-    // 13. GODOT-READY GLB EXPORT PIPELINE (NORMALIZES SHADER MATERIALS)
-    // =========================================================================
-    const exporter = new GLTFExporter();
-
-    function cloneForGodotGLB(sourceObj) {
-      const clone = sourceObj.clone(true);
-      clone.traverse((child) => {
-        if (!child.isMesh || !child.material) return;
-        const m = child.material;
-        if (m.isShaderMaterial) {
-          const hex = m.uniforms?.uColor?.value || m.uniforms?.uColorA?.value || new THREE.Color(0x00f59b);
-          child.material = new THREE.MeshStandardMaterial({
-            color: hex.clone(),
-            emissive: hex.clone(),
-            emissiveIntensity: 0.9,
-            roughness: 0.3,
-            metalness: 0.4,
-            transparent: !!m.transparent,
-            opacity: m.transparent ? 0.65 : 1.0
-          });
-        }
-      });
-      return clone;
-    }
-
-    function exportGLB(kind) {
-      let target = activeWorldGroup;
-      let filename = 'gilla_rift_world.glb';
-      if (kind === 'avatar') {
-        target = playerAvatar.root;
-        filename = 'gilla_gorilla_avatar.glb';
-      } else if (kind === 'lobby') {
-        target = savedLobbyGroup || buildObsidianCore();
-        filename = 'gilla_rift_lobby.glb';
-      }
-      if (!target) { showToast('EXPORT ERROR: NO TARGET'); return; }
-      showToast(`EXPORTING ${filename}...`);
-      const exportReady = cloneForGodotGLB(target);
-      exporter.parse(
-        exportReady,
-        (result) => {
-          const blob = new Blob([result], { type: 'model/gltf-binary' });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = filename;
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(url), 4000);
-          showToast(`DOWNLOADED ${filename}`);
-          audioEngine.playShard(3);
-        },
-        (err) => {
-          console.error('GLB Export Error:', err);
-          showToast(`EXPORT FAILED: ${err.message || err}`);
-        },
-        { binary: true }
-      );
-    }
-
-    // =========================================================================
-    // 14. ACTIONS, UI BINDING & CUSTOMIZATION SYNC
+    // 13. ACTIONS, UI BINDING & CUSTOMIZATION SYNC
     // =========================================================================
     let toastTimeout = null;
     function showToast(msg) {
@@ -3753,9 +3699,6 @@
       e.target.classList.toggle('selected', appState.handGlowEnabled);
       applyCosmetics();
     };
-    document.getElementById('exp-world').onclick = () => exportGLB('world');
-    document.getElementById('exp-lobby').onclick = () => exportGLB('lobby');
-    document.getElementById('exp-avatar').onclick = () => exportGLB('avatar');
 
     document.getElementById('btn-drawer').onclick = () => {
       appState.drawerOpen = !appState.drawerOpen;
